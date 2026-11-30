@@ -26,4 +26,9 @@ describe('nextStep', () => {
     expect(nextStep([...steps], 2)).toBe('brute-force')
     expect(nextStep([...steps], 4)).toBeNull()
   })
+
+  it('offers only the hint for a problem without a solution file', () => {
+    expect(nextStep(['hint'], 0)).toBe('hint')
+    expect(nextStep(['hint'], 1)).toBeNull()
+  })
 })

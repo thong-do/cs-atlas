@@ -1,0 +1,138 @@
+---
+problem: jump-game-ii
+hook: "Rings of jumps: each ring ends at the previous ring's farthest leap."
+entry: jump
+harness: function
+cases:
+  - args: [[2, 1, 1, 0]]
+    expect: 2
+  - args: [[0]]
+    expect: 0
+  - args: [[1, 1]]
+    expect: 1
+  - args: [[2, 3, 0, 1, 4]]
+    expect: 2
+  - args: [[1, 1, 1, 1]]
+    expect: 3
+  - args: [[4, 1, 1, 1, 1]]
+    expect: 1
+  - args: [[1, 4, 1, 1, 1, 0]]
+    expect: 2
+  - args: [[3, 4, 1, 1, 1, 1, 1]]
+    expect: 3
+# Forty-one 2s: the Brute force follows every path through them (about 4·10⁸ calls). Short, but legal, and
+# only 41 calls deep.
+large:
+  args: "[[2] * 41]"
+  expect: 20
+---
+
+## Intuition
+
+Think of the indexes you can reach as rings spreading out from the start. Ring 0 is the first index alone. Ring 1 is everything one jump from it, which is one unbroken stretch, since you can always jump short. Ring 2 is everything one jump from ring 1 that ring 1 didn't already cover, and so on. The answer is the number of the ring that contains the last index, and to find each ring's far edge you only need the farthest jump from inside the ring before it.
+
+## Brute force
+
+Try every sequence of jumps from the first index and keep the fewest that reaches the last one.
+
+1. Let `last` be the last index; `fewest(i)` is the fewest jumps from `i` to `last`.
+2. If `i` is `last`, return 0.
+3. Otherwise try each `step` from 1 to `nums[i]`, keeping the smallest `1 + fewest(i + step)` in `best`.
+4. Return `best`.
+
+```python
+class Solution:
+    def jump(self, nums: List[int]) -> int:
+        last = len(nums) - 1
+
+        def fewest(i):
+            if i == last:
+                return 0
+            best = float("inf")             # stays inf if i is a dead end
+            for step in range(1, min(nums[i], last - i) + 1):
+                best = min(best, 1 + fewest(i + step))
+            return best
+
+        return fewest(0)
+```
+
+Trace for `nums = [2, 1, 1, 0]`, in the order the calls return:
+
+| call | returns | via |
+|---|---|---|
+| `fewest(3)` | 0 | the last index |
+| `fewest(2)` | 1 | step 1 to 3 |
+| `fewest(1)` | 2 | step 1 to 2 |
+| `fewest(3)` | 0 | again |
+| `fewest(2)` | 1 | again, step 2 from 0 |
+| `fewest(0)` | 2 | step 2 to 2 |
+
+**Complexity:** exponential time in the worst case: every sequence of jumps is followed, and with jumps of 2 their number grows like the Fibonacci numbers. O(n) extra space for the recursion stack.
+
+**What's wasted:** `fewest(2)` and `fewest(3)` are each worked out twice, once per path that reaches them. The fewest jumps to finish from an index doesn't depend on how you got there, so each index needs working out only once.
+
+## Better
+
+Fill in `jumps[j]`, the fewest jumps to reach `j`, in index order: from each `i`, every index it can jump to is reachable in `jumps[i] + 1`.
+
+1. Set `jumps[0]` to 0 and every other entry to infinity.
+2. For each `i`, for every `j` from `i + 1` to `i + nums[i]`, lower `jumps[j]` to `jumps[i] + 1` if smaller.
+3. Return the last entry of `jumps`.
+
+```python
+class Solution:
+    def jump(self, nums: List[int]) -> int:
+        n = len(nums)
+        jumps = [float("inf")] * n          # jumps[j] = fewest jumps to reach j
+        jumps[0] = 0
+        for i in range(n):
+            for j in range(i + 1, min(n, i + nums[i] + 1)):
+                jumps[j] = min(jumps[j], jumps[i] + 1)
+        return jumps[-1]
+```
+
+Trace for `nums = [2, 1, 1, 0]`:
+
+| i | jumps[i] | updates | jumps afterwards |
+|---|---|---|---|
+| 0 | 0 | 1 and 2 get 1 | `[0, 1, 1, inf]` |
+| 1 | 1 | 2 stays 1 | `[0, 1, 1, inf]` |
+| 2 | 1 | 3 gets 2 | `[0, 1, 1, 2]` |
+| 3 | 2 | none | `[0, 1, 1, 2]` |
+
+**Complexity:** O(n²) time in the worst case: each index can update up to n later ones. O(n) extra space for `jumps`.
+
+**What's wasted:** most updates change nothing, like index 1 offering 2 to an index that already has 1. The values in `jumps` only rise along the list, in solid blocks: 0, then 1, 1, then 2. Each block is one jump's ring, so it's enough to find where each ring ends.
+
+## Optimal
+
+Walk once, treating the indexes one jump can cover as a window: while inside the current window, track the farthest index the next jump could reach, and when you reach the window's end, take that jump.
+
+1. Start `jumps`, `window_end` and `farthest` at 0.
+2. For each `i` before the last index, raise `farthest` to `i + nums[i]` when that is farther.
+3. When `i` reaches `window_end`, add one to `jumps` and move `window_end` to `farthest`.
+4. Return `jumps`.
+
+```python
+class Solution:
+    def jump(self, nums: List[int]) -> int:
+        jumps = window_end = farthest = 0
+        for i in range(len(nums) - 1):      # stop before the last index: no jump from there
+            farthest = max(farthest, i + nums[i])
+            if i == window_end:             # this window is used up: jump once more
+                jumps += 1
+                window_end = farthest
+        return jumps
+```
+
+Trace for `nums = [2, 1, 1, 0]`:
+
+| i | farthest | i == window_end? | jumps | window_end afterwards |
+|---|---|---|---|---|
+| 0 | 2 | yes | 1 | 2 |
+| 1 | 2 | no | 1 | 2 |
+| 2 | 3 | yes | 2 | 3 |
+
+The window for one jump is indexes 1 to 2, and the window for two jumps reaches index 3, the last one.
+
+**Complexity:** O(n) time: one pass with constant work per index. O(1) extra space.

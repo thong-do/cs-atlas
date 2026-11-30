@@ -1,0 +1,124 @@
+---
+problem: lemonade-change
+hook: "Change a $20 with a $10 first; fives are the flexible bills."
+entry: lemonadeChange
+harness: function
+cases:
+  - args: [[5, 5, 5, 5, 10, 20, 10]]
+    expect: true
+  - args: [[5, 5, 5, 10, 20]]
+    expect: true
+  - args: [[5, 5, 10, 10, 20]]
+    expect: false
+  - args: [[10]]
+    expect: false
+  - args: [[5]]
+    expect: true
+  - args: [[5, 10, 20]]
+    expect: false
+  - args: [[5, 5, 20]]
+    expect: false
+  - args: [[5, 10, 5, 20]]
+    expect: true
+# After the fives and tens, each $20 adds one more possible wallet, up to 15,001 at once: the Brute force
+# makes about 1.9·10⁸ wallet updates (over 40 s), the Optimal one pass.
+large:
+  args: "[[5] * 60000 + [10] * 15000 + [20] * 25000]"
+  expect: true
+---
+
+## Intuition
+
+You run a stall where everything costs $5 and customers pay with a $5, $10 or $20 bill, so a $10 needs a $5 back and a $20 needs $15 back. For a $20 you may have a choice: a $10 and a $5, or three $5s. Fives are the bills every customer might need, while a $10 only ever helps with a $20. So whenever you can, hand back the $10 and keep your fives.
+
+## Brute force
+
+Track every wallet you could be holding, trying both ways to change each $20, and fail if no wallet can serve a customer.
+
+1. Start with one wallet in `wallets`: no `fives`, no `tens`.
+2. For each `bill`, build `nxt` from every wallet that can give the change, in every possible way.
+3. If `nxt` is empty, return `False`; otherwise it becomes `wallets`.
+4. If every customer was served, return `True`.
+
+```python
+class Solution:
+    def lemonadeChange(self, bills: List[int]) -> bool:
+        wallets = {(0, 0)}                      # every (fives, tens) you could be holding
+        for bill in bills:
+            nxt = set()
+            for fives, tens in wallets:
+                if bill == 5:
+                    nxt.add((fives + 1, tens))
+                elif bill == 10:
+                    if fives >= 1:
+                        nxt.add((fives - 1, tens + 1))
+                else:                           # $20: try both ways of giving $15
+                    if fives >= 1 and tens >= 1:
+                        nxt.add((fives - 1, tens - 1))
+                    if fives >= 3:
+                        nxt.add((fives - 3, tens))
+            wallets = nxt
+            if not wallets:
+                return False
+        return True
+```
+
+Trace for `bills = [5, 5, 5, 5, 10, 20, 10]`, wallets written as `(fives, tens)`:
+
+| bill | wallets afterwards |
+|---|---|
+| 5, four times | `{(4, 0)}` |
+| 10 | `{(3, 1)}` |
+| 20 | `{(2, 0), (0, 1)}` |
+| 10 | `{(1, 1)}` |
+
+The $20 split the wallets in two. The wallet that paid with three fives, `(0, 1)`, had no five left for the last customer and dropped out.
+
+**Complexity:** O(n²) time in the worst case: every wallet holds the same total after each customer, so there are at most O(n) different wallets, and each customer updates all of them. O(n) extra space for `wallets`.
+
+**What's wasted:** the code keeps updating wallets that can never do better than another one. Of two wallets with the same total, the one with more fives can serve every customer the other can, since a $10 only ever helps with a $20, which three fives also cover. So only the wallet with the most fives needs keeping.
+
+## Optimal
+
+Keep one wallet, `fives` and `tens`, and when changing a $20, hand back a $10 and a $5 whenever you can, and three $5s only otherwise.
+
+1. A $5 adds one to `fives`.
+2. A $10 needs a five back: fail if `fives` is 0, else move one five out and one ten in.
+3. A $20 takes a ten and a five if both are there, else three fives, else fail.
+4. If every customer was served, return `True`.
+
+```python
+class Solution:
+    def lemonadeChange(self, bills: List[int]) -> bool:
+        fives = tens = 0
+        for bill in bills:
+            if bill == 5:
+                fives += 1
+            elif bill == 10:
+                if fives == 0:
+                    return False
+                fives -= 1
+                tens += 1
+            else:
+                if tens > 0 and fives > 0:      # keep the fives: they are the flexible bills
+                    tens -= 1
+                    fives -= 1
+                elif fives >= 3:
+                    fives -= 3
+                else:
+                    return False
+        return True
+```
+
+Trace for `bills = [5, 5, 5, 5, 10, 20, 10]`:
+
+| bill | change given | fives | tens |
+|---|---|---|---|
+| 5, four times | none | 4 | 0 |
+| 10 | one 5 | 3 | 1 |
+| 20 | one 10, one 5 | 2 | 0 |
+| 10 | one 5 | 1 | 1 |
+
+This is the `(2, 0)` wallet from the Brute force, the one that survived.
+
+**Complexity:** O(n) time: one pass with constant work per bill. O(1) extra space.

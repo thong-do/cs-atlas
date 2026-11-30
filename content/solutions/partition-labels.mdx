@@ -1,0 +1,98 @@
+---
+problem: partition-labels
+hook: "Stretch the piece to each letter's last sighting; cut when you arrive."
+entry: partitionLabels
+harness: function
+cases:
+  - args: ["abacdd"]
+    expect: [3, 1, 2]
+  - args: ["a"]
+    expect: [1]
+  - args: ["aabbcc"]
+    expect: [2, 2, 2]
+  - args: ["abca"]
+    expect: [4]
+  - args: ["abacb"]
+    expect: [5]
+  - args: ["qwqeer"]
+    expect: [3, 2, 1]
+  - args: ["zzzz"]
+    expect: [4]
+# No large: LeetCode allows at most 500 characters, too few for the Brute force's O(n²) to matter.
+---
+
+## Intuition
+
+Imagine reading the string left to right with a marker that says "this piece can't end before here". When you meet a letter, look up where that letter appears for the last time, and push the marker out that far if it isn't already beyond. Once you reach the marker itself, every letter in the piece has had its last appearance, so you can cut there. Cutting as early as possible leaves the most room for further pieces.
+
+## Brute force
+
+At each position, cut if the current piece and the rest of the string share no letter.
+
+1. Start the current piece at `start`, 0.
+2. For each `i`, compare the letters of `s[start:i + 1]` with the letters of `s[i + 1:]`.
+3. If they share none, record the piece's size in `sizes` and start the next piece at `i + 1`.
+
+```python
+class Solution:
+    def partitionLabels(self, s: str) -> List[int]:
+        sizes = []
+        start = 0
+        for i in range(len(s)):
+            if not set(s[start:i + 1]) & set(s[i + 1:]):   # no letter on both sides
+                sizes.append(i + 1 - start)
+                start = i + 1
+        return sizes
+```
+
+Trace for `s = "abacdd"`:
+
+| i | piece | rest | shared letters | sizes afterwards |
+|---|---|---|---|---|
+| 0 | `a` | `bacdd` | a | `[]` |
+| 1 | `ab` | `acdd` | a | `[]` |
+| 2 | `aba` | `cdd` | none | `[3]` |
+| 3 | `c` | `dd` | none | `[3, 1]` |
+| 4 | `d` | `d` | d | `[3, 1]` |
+| 5 | `dd` | | none | `[3, 1, 2]` |
+
+**Complexity:** O(n²) time: each position builds two sets from slices that together cover the whole string. O(n) extra space for the slices.
+
+**What's wasted:** at every position the rest of the string is scanned again to see which letters still appear later. Where each letter appears for the last time never changes, so it can be worked out once, before the walk.
+
+## Optimal
+
+Record each letter's last index once, then walk the string extending the current piece's `end` to the last index of every letter in it, and cut when `i` reaches `end`.
+
+1. Build `last`, the last index of each letter.
+2. For each `i` and letter `ch`, raise `end` to `last[ch]` if that is farther.
+3. When `i` equals `end`, record the piece's size in `sizes` and start the next piece at `i + 1`.
+
+```python
+class Solution:
+    def partitionLabels(self, s: str) -> List[int]:
+        last = {ch: i for i, ch in enumerate(s)}   # later indexes overwrite earlier ones
+        sizes = []
+        start = end = 0
+        for i, ch in enumerate(s):
+            end = max(end, last[ch])               # the piece must reach ch's last appearance
+            if i == end:
+                sizes.append(end - start + 1)
+                start = i + 1
+        return sizes
+```
+
+Trace for `s = "abacdd"`, with `last = {a: 2, b: 1, c: 3, d: 5}`:
+
+| i | ch | last[ch] | end | sizes afterwards |
+|---|---|---|---|---|
+| 0 | a | 2 | 2 | `[]` |
+| 1 | b | 1 | 2 | `[]` |
+| 2 | a | 2 | 2 | `[3]` |
+| 3 | c | 3 | 3 | `[3, 1]` |
+| 4 | d | 5 | 5 | `[3, 1]` |
+| 5 | d | 5 | 5 | `[3, 1, 2]` |
+
+At `i = 1` the `b` ends at 1, but `end` stays at 2 because the `a` before it is still to come back.
+
+**Complexity:** O(n) time: one pass to build `last`, one to walk. O(1) extra space besides the output: `last` holds at most 26 letters.

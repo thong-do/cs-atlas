@@ -1,0 +1,90 @@
+---
+problem: find-minimum-in-rotated-sorted-array
+hook: "Compare with the last value; the first not above it is smallest."
+entry: findMin
+harness: function
+cases:
+  - args: [[5, 7, 9, 1, 3]]
+    expect: 1
+  - args: [[4, 5, 6, 7, 8, 1, 2]]
+    expect: 1
+  - args: [[1, 2, 3, 4]]
+    expect: 1
+  - args: [[6]]
+    expect: 6
+  - args: [[2, 1]]
+    expect: 1
+  - args: [[-1, 0, 4, -7, -5]]
+    expect: -7
+# No large: LeetCode allows at most 5000 values, and a linear scan of that many takes well under the 2 s limit,
+# so no input of LeetCode's size separates the scan from the binary search.
+---
+
+## Intuition
+
+Picture a clock face whose numbers were printed in order, then the ring was turned, so reading from the top you go up, drop once, and go up again. Everything before the drop is bigger than the very last number you'll read, and everything from the drop on is not. So "is this value above the last one?" is yes for a while and then no for the rest, and the smallest value sits exactly where the answer changes. That makes it a boundary you can find by checking middles.
+
+## Brute force
+
+Read every value and keep the smallest one seen.
+
+1. Start `smallest` at the first value.
+2. For each value `x`, keep whichever of `smallest` and `x` is lower.
+3. Return `smallest`.
+
+```python
+class Solution:
+    def findMin(self, nums: List[int]) -> int:
+        smallest = nums[0]
+        for x in nums:
+            smallest = min(smallest, x)
+        return smallest
+```
+
+Trace for `nums = [5, 7, 9, 1, 3]`:
+
+| x | smallest |
+|---|---|
+| 5 | 5 |
+| 7 | 5 |
+| 9 | 5 |
+| 1 | 1 |
+| 3 | 1 |
+
+**Complexity:** O(n) time, one look at each value. O(1) extra space.
+
+**What's wasted:** the scan ignores that the list is two sorted runs. Comparing a single middle value with the last value tells you which run it is in, and so which half holds the drop.
+
+## Optimal
+
+Binary search for the first index whose value is at most the last value; that is where the second run, and so the minimum, starts.
+
+1. Remember `last`, the final value, and start with `lo` at 0 and `hi` at the last index.
+2. Look at the middle index `mid`; if `nums[mid]` is at most `last`, the drop is at `mid` or before: `hi = mid`.
+3. Otherwise `mid` is in the first run, so the drop is after it: `lo = mid + 1`.
+4. When `lo` meets `hi`, return `nums[lo]`.
+
+```python
+class Solution:
+    def findMin(self, nums: List[int]) -> int:
+        last = nums[-1]
+        lo, hi = 0, len(nums) - 1     # the last index always passes, so hi can start on it
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if nums[mid] <= last:
+                hi = mid              # mid is in the second run: the minimum is here or to the left
+            else:
+                lo = mid + 1          # mid is in the first run: the minimum is to the right
+        return nums[lo]
+```
+
+Trace for `nums = [5, 7, 9, 1, 3]`, so `last = 3`:
+
+| lo | hi | mid | nums[mid] | at most 3? |
+|---|---|---|---|---|
+| 0 | 4 | 2 | 9 | no: `lo = 3` |
+| 3 | 4 | 3 | 1 | yes: `hi = 3` |
+
+Now `lo = hi = 3` and `nums[3] = 1`. If the list was not rotated at all, every value is at most `last`, `hi` keeps moving left, and the answer is `nums[0]`.
+
+**Complexity:** O(log n) time, since each pass halves `[lo, hi]`. O(1) extra space.

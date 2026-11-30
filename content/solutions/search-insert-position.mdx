@@ -1,0 +1,91 @@
+---
+problem: search-insert-position
+hook: "Find the first seat at least your height; sit there."
+entry: searchInsert
+harness: function
+cases:
+  - args: [[1, 3, 6, 9, 11], 7]
+    expect: 3
+  - args: [[1, 3, 6, 9, 11], 9]
+    expect: 3
+  - args: [[1, 3, 6, 9, 11], 12]
+    expect: 5
+  - args: [[1, 3, 6, 9, 11], 0]
+    expect: 0
+  - args: [[4], 4]
+    expect: 0
+  - args: [[4], 5]
+    expect: 1
+  - args: [[-10, -5, 2], -6]
+    expect: 1
+# No large: LeetCode allows at most 10^4 values, and a linear scan of that many takes well under the 2 s limit,
+# so no input of LeetCode's size separates the scan from the binary search.
+---
+
+## Intuition
+
+Picture people lined up by height, and you want to step into the line in the right place. You look for the first person who is at least as tall as you and step in just in front of them; if that person has your exact height, that's the spot too. If everyone is shorter, you go to the end. In a long line you'd look at the middle person first, since that tells you which half your spot is in.
+
+## Brute force
+
+Walk from the left and stop at the first value that is at least `target`.
+
+1. Walk each index `i` from left to right.
+2. Return `i` as soon as `nums[i]` is at least `target`.
+3. If no value is that big, return the length of `nums`.
+
+```python
+class Solution:
+    def searchInsert(self, nums: List[int], target: int) -> int:
+        for i in range(len(nums)):
+            if nums[i] >= target:
+                return i
+        return len(nums)
+```
+
+Trace for `nums = [1, 3, 6, 9, 11]`, `target = 7`:
+
+| i | nums[i] | at least 7? |
+|---|---|---|
+| 0 | 1 | no |
+| 1 | 3 | no |
+| 2 | 6 | no |
+| 3 | 9 | yes, return 3 |
+
+**Complexity:** O(n) time, since a `target` bigger than every value walks the whole list. O(1) extra space.
+
+**What's wasted:** the question "is `nums[i]` at least `target`?" answers no, no, …, no, then yes, yes, … along the sorted list. The scan asks it at every index before the flip, when checking the middle tells you which side of the flip you're on.
+
+## Optimal
+
+Binary search for the first index whose value is at least `target` (the lower bound), with a half-open range so that "past the end" is a possible answer.
+
+1. Start with `lo` at 0 and `hi` at the length of `nums`, one past the last index.
+2. Look at the middle index `mid`; if `nums[mid]` is at least `target`, keep it in reach with `hi = mid`.
+3. Otherwise the answer is to the right: `lo = mid + 1`.
+4. When `lo` meets `hi`, that index is the answer.
+
+```python
+class Solution:
+    def searchInsert(self, nums: List[int], target: int) -> int:
+        lo, hi = 0, len(nums)            # half-open range [lo, hi)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if nums[mid] >= target:
+                hi = mid                 # mid might be the answer, keep it
+            else:
+                lo = mid + 1             # mid and everything left of it are too small
+        return lo
+```
+
+Trace for `nums = [1, 3, 6, 9, 11]`, `target = 7`:
+
+| lo | hi | mid | nums[mid] | at least 7? |
+|---|---|---|---|---|
+| 0 | 5 | 2 | 6 | no: `lo = 3` |
+| 3 | 5 | 4 | 11 | yes: `hi = 4` |
+| 3 | 4 | 3 | 9 | yes: `hi = 3` |
+
+Now `lo = hi = 3`, so 7 belongs at index 3. A `target` found in the list gets its own index the same way, because "at least" includes "equal". For `target = 12`, every check says no and `lo` ends at 5, one past the end.
+
+**Complexity:** O(log n) time, since each pass halves `[lo, hi)`. O(1) extra space.

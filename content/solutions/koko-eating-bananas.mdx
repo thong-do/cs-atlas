@@ -1,0 +1,93 @@
+---
+problem: koko-eating-bananas
+hook: "Guess a pace: finished in time, try slower; too late, faster."
+entry: minEatingSpeed
+harness: function
+cases:
+  - args: [[3, 6, 7], 6]
+    expect: 3
+  - args: [[9], 3]
+    expect: 3
+  - args: [[9], 9]
+    expect: 1
+  - args: [[5, 5, 5], 3]
+    expect: 5
+  - args: [[10, 4, 7], 100]
+    expect: 1
+  - args: [[25, 10, 8], 7]
+    expect: 8
+large:
+  args: "[[10**9] * 10**4, 2 * 10**4]"
+  expect: 500000000
+---
+
+## Intuition
+
+Think of a reading challenge: you have stacks of pages and a fixed number of hours, you may read at most one stack in any hour, and you want the slowest pace that still finishes. Paces have a useful property: if one pace finishes in time, any faster pace finishes too. So instead of trying paces one by one from the slowest, you can guess a middle pace, see whether it finishes, and throw away half of the possible paces with each guess.
+
+## Brute force
+
+Try speeds 1, 2, 3, … and return the first one that finishes within `h` hours.
+
+1. Start with speed `k` at 1.
+2. Work out `hours`: each pile `p` takes `p / k` hours, rounded up.
+3. If `hours` is at most `h`, return `k`; otherwise add 1 to `k` and repeat.
+
+```python
+class Solution:
+    def minEatingSpeed(self, piles: List[int], h: int) -> int:
+        k = 1
+        while True:
+            hours = sum((p + k - 1) // k for p in piles)   # ceil(p / k) for each pile
+            if hours <= h:
+                return k
+            k += 1
+```
+
+Trace for `piles = [3, 6, 7]`, `h = 6`:
+
+| k | hours | at most 6? |
+|---|---|---|
+| 1 | 16 | no |
+| 2 | 9 | no |
+| 3 | 6 | yes, return 3 |
+
+**Complexity:** O(n · K) time for n piles, where K is the answer, which can be as large as the biggest pile (up to 10⁹). O(1) extra space.
+
+**What's wasted:** every failing speed below the answer gets its own full pass over the piles. Because "does speed `k` finish?" answers no, no, …, then yes from some speed on, testing a middle speed rules out half of the remaining speeds at once.
+
+## Optimal
+
+Binary search on the answer: look for the first speed in 1 to `max(piles)` whose `hours` fit in `h`.
+
+1. Start with `lo` at 1 and `hi` at the biggest pile, a speed that always finishes since `h` is at least the number of piles.
+2. Try the middle speed `k` and work out its `hours`.
+3. If `hours` is at most `h`, `k` might be the answer: keep it with `hi = k`.
+4. Otherwise every speed up to `k` is too slow: `lo = k + 1`.
+5. When `lo` meets `hi`, return it.
+
+```python
+class Solution:
+    def minEatingSpeed(self, piles: List[int], h: int) -> int:
+        lo, hi = 1, max(piles)            # max(piles) always finishes in time
+        while lo < hi:
+            k = (lo + hi) // 2
+            hours = sum((p + k - 1) // k for p in piles)
+            if hours <= h:
+                hi = k                    # k works; a slower speed might too
+            else:
+                lo = k + 1                # k is too slow, and so is anything slower
+        return lo
+```
+
+Trace for `piles = [3, 6, 7]`, `h = 6`:
+
+| lo | hi | k | hours | at most 6? |
+|---|---|---|---|---|
+| 1 | 7 | 4 | 5 | yes: `hi = 4` |
+| 1 | 4 | 2 | 9 | no: `lo = 3` |
+| 3 | 4 | 3 | 6 | yes: `hi = 3` |
+
+Now `lo = hi = 3`. Speed 4 worked, but the search kept going because a slower speed might also work, and 3 did.
+
+**Complexity:** O(n log M) time, where M is the biggest pile: about log₂ M guesses, each summing over n piles. O(1) extra space.

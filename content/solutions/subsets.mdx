@@ -1,0 +1,100 @@
+---
+problem: subsets
+hook: "Record every stop; only reach for numbers to the right."
+entry: subsets
+harness: function
+compare: unordered-deep
+# No large: LeetCode allows at most 10 numbers, and both approaches are O(n · 2ⁿ) because the answer itself holds
+# n · 2ⁿ⁻¹ numbers; at n = 10 each runs in about a millisecond, so no legal input separates them.
+cases:
+  - args: [[1, 2, 3]]
+    expect: [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
+  - args: [[0]]
+    expect: [[], [0]]
+  - args: [[-1, 5]]
+    expect: [[], [-1], [5], [-1, 5]]
+  - args: [[4, 1, 7, 2]]
+    expect: [[], [4], [1], [7], [2], [4, 1], [4, 7], [4, 2], [1, 7], [1, 2], [7, 2], [4, 1, 7], [4, 1, 2], [4, 7, 2], [1, 7, 2], [4, 1, 7, 2]]
+---
+
+## Intuition
+
+Picture packing a bag from a row of items laid out left to right. You write down what's in the bag every time it changes, starting with the empty bag. From any bag, you can add one more item, but only one lying to the right of the last item you added, so the same bag is never packed in two different orders. After exploring everything that follows from adding an item, you take it back out and try the next item along. Every bag you wrote down is one subset, and every subset gets written down exactly once.
+
+## Brute force
+
+Count from 0 to 2ⁿ − 1 and read each number's bits as a list of which items to take.
+
+1. For each `mask` from 0 to 2ⁿ − 1, look at its n bits.
+2. Bit `i` set means `nums[i]` is in the subset.
+3. Add the subset for each `mask` to `result`.
+
+```python
+class Solution:
+    def subsets(self, nums: List[int]) -> List[List[int]]:
+        n = len(nums)
+        result = []
+        for mask in range(1 << n):
+            result.append([nums[i] for i in range(n) if mask >> i & 1])
+        return result
+```
+
+Trace for `nums = [1, 2, 3]` (bits written high to low, so the rightmost bit is `nums[0]`):
+
+| mask | bits | subset |
+|---|---|---|
+| 0 | 000 | `[]` |
+| 1 | 001 | `[1]` |
+| 2 | 010 | `[2]` |
+| 3 | 011 | `[1, 2]` |
+| 4 | 100 | `[3]` |
+| 5 | 101 | `[1, 3]` |
+| 6 | 110 | `[2, 3]` |
+| 7 | 111 | `[1, 2, 3]` |
+
+**Complexity:** O(n · 2ⁿ) time: 2ⁿ masks, each testing n bits. O(n) extra space besides the output.
+
+**What's wasted:** every mask tests all n bits, including the ones that are 0, so half of the n · 2ⁿ tests add nothing. The total can't drop below O(n · 2ⁿ), because the answer itself holds that many numbers, but backtracking spends its steps only on numbers it actually adds, and the same shape lets later problems skip whole branches.
+
+## Optimal
+
+Build subsets in one shared `path` with backtracking: record `path` at every call, then extend it with each later number in turn.
+
+1. `build(start)` first records a copy of `path`.
+2. For each index `i` from `start` on, append `nums[i]` to `path`.
+3. Call `build(i + 1)`, so only numbers to the right can follow.
+4. Pop `nums[i]` off `path` before trying the next `i`.
+
+```python
+class Solution:
+    def subsets(self, nums: List[int]) -> List[List[int]]:
+        result = []
+        path = []
+
+        def build(start: int) -> None:
+            result.append(path[:])            # every stop is a subset
+            for i in range(start, len(nums)):
+                path.append(nums[i])
+                build(i + 1)                  # only later numbers may follow
+                path.pop()
+
+        build(0)
+        return result
+```
+
+Trace for `nums = [1, 2, 3]`, one row per call:
+
+| call | path recorded |
+|---|---|
+| `build(0)` | `[]` |
+| `build(1)` | `[1]` |
+| `build(2)` | `[1, 2]` |
+| `build(3)` | `[1, 2, 3]` |
+| `build(3)` | `[1, 3]` |
+| `build(2)` | `[2]` |
+| `build(3)` | `[2, 3]` |
+| `build(3)` | `[3]` |
+
+After `[1, 2, 3]`, the 3 and then the 2 are popped, and the loop in `build(1)` moves on to add 3, giving `[1, 3]`. A subset like `[2, 1]` never appears, because 1 is to the left of 2.
+
+**Complexity:** O(n · 2ⁿ) time: there are 2ⁿ calls, one per subset, and each copies a `path` of up to n numbers. O(n) extra space for `path` and the recursion, besides the output.

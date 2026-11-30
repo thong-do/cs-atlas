@@ -1,0 +1,108 @@
+---
+problem: n-queens
+hook: "Row by row, skip squares an earlier queen already watches."
+entry: solveNQueens
+harness: function
+compare: unordered
+# No large: n = 8 is the smallest input that separates the approaches (the Brute force checks 8⁸ ≈ 16.8 million
+# placements, about 9 s here; at n = 7 it passes in 0.4 s), but its answer is 92 boards of 8 rows, too long to
+# list here. The cases stop at n = 6.
+cases:
+  - args: [4]
+    expect: [[".Q..", "...Q", "Q...", "..Q."], ["..Q.", "Q...", "...Q", ".Q.."]]
+  - args: [1]
+    expect: [["Q"]]
+  - args: [2]
+    expect: []
+  - args: [3]
+    expect: []
+  - args: [5]
+    expect: [["Q....", "..Q..", "....Q", ".Q...", "...Q."], ["Q....", "...Q.", ".Q...", "....Q", "..Q.."], [".Q...", "...Q.", "Q....", "..Q..", "....Q"], [".Q...", "....Q", "..Q..", "Q....", "...Q."], ["..Q..", "Q....", "...Q.", ".Q...", "....Q"], ["..Q..", "....Q", ".Q...", "...Q.", "Q...."], ["...Q.", "Q....", "..Q..", "....Q", ".Q..."], ["...Q.", ".Q...", "....Q", "..Q..", "Q...."], ["....Q", ".Q...", "...Q.", "Q....", "..Q.."], ["....Q", "..Q..", "Q....", "...Q.", ".Q..."]]
+  - args: [6]
+    expect: [[".Q....", "...Q..", ".....Q", "Q.....", "..Q...", "....Q."], ["..Q...", ".....Q", ".Q....", "....Q.", "Q.....", "...Q.."], ["...Q..", "Q.....", "....Q.", ".Q....", ".....Q", "..Q..."], ["....Q.", "..Q...", "Q.....", ".....Q", "...Q..", ".Q...."]]
+---
+
+## Intuition
+
+Two queens in the same row attack each other, so every row holds exactly one queen: place them one row at a time, top to bottom. Each queen you put down watches its column and its two diagonals, so keep three lists of what is watched. In the next row, skip every square on a watched line and try the free ones. If a row has no free square, lift the queen above and move it along to its next free square. Every time the last row gets a queen, you have one full board.
+
+## Brute force
+
+Give each row's queen every possible column, and keep the placements where no two queens share a column or a diagonal.
+
+1. Go through every tuple `cols`, where `cols[r]` is the column of row `r`'s queen.
+2. Check every pair of rows `a < b` for the same column or the same diagonal.
+3. Keep `cols` if no pair clashes, written out as rows of `.` and `Q`.
+
+```python
+class Solution:
+    def solveNQueens(self, n: int) -> List[List[str]]:
+        result = []
+        for cols in product(range(n), repeat=n):          # cols[r]: column of row r's queen
+            if all(cols[a] != cols[b] and abs(cols[a] - cols[b]) != b - a
+                   for a in range(n) for b in range(a + 1, n)):
+                result.append(["." * c + "Q" + "." * (n - c - 1) for c in cols])
+        return result
+```
+
+Trace for `n = 4`, a few of the 4⁴ = 256 tuples checked:
+
+| cols | checked | valid? |
+|---|---|---|
+| (0, 0, 0, 0) | 1st | no: rows 0 and 1 share a column |
+| (0, 3, 1, 2) | 55th | no: rows 2 and 3 share a diagonal |
+| (1, 3, 0, 2) | 115th | yes |
+| (2, 0, 3, 1) | 142nd | yes |
+
+Those two are the only valid tuples among the 256.
+
+**Complexity:** O(n² · nⁿ) time: nⁿ placements, each checked over up to n(n − 1)/2 pairs. O(n) extra space besides the output.
+
+**What's wasted:** a placement whose first two queens already attack each other, such as (0, 0, …), is still completed in all nⁿ⁻² ways and checked in full each time. Checking each queen against the earlier ones as it is placed would discard all of those at once.
+
+## Optimal
+
+Place one queen per row with backtracking, skipping any column or diagonal already taken, using three sets for O(1) checks.
+
+1. `place(r)` records the board when `r` reaches n.
+2. For each column `c`, skip it if `c`, `r - c` or `r + c` is already in `used_cols`, `diag` or `anti`.
+3. Otherwise add all three, append `c` to `cols`, and call `place(r + 1)`.
+4. Remove all three and pop `c` before trying the next column.
+
+```python
+class Solution:
+    def solveNQueens(self, n: int) -> List[List[str]]:
+        result, cols = [], []
+        used_cols, diag, anti = set(), set(), set()   # r - c is constant on one diagonal, r + c on the other
+
+        def place(r: int) -> None:
+            if r == n:
+                result.append(["." * c + "Q" + "." * (n - c - 1) for c in cols])
+                return
+            for c in range(n):
+                if c in used_cols or r - c in diag or r + c in anti:
+                    continue                          # watched by an earlier queen
+                used_cols.add(c); diag.add(r - c); anti.add(r + c); cols.append(c)
+                place(r + 1)
+                used_cols.remove(c); diag.remove(r - c); anti.remove(r + c); cols.pop()
+
+        place(0)
+        return result
+```
+
+Trace for `n = 4`, showing each queen placed until the first board:
+
+| r | c | cols afterwards | what follows |
+|---|---|---|---|
+| 0 | 0 | `[0]` | |
+| 1 | 2 | `[0, 2]` | row 2 has no free square: lift |
+| 1 | 3 | `[0, 3]` | |
+| 2 | 1 | `[0, 3, 1]` | row 3 has no free square: lift twice |
+| 0 | 1 | `[1]` | |
+| 1 | 3 | `[1, 3]` | |
+| 2 | 0 | `[1, 3, 0]` | |
+| 3 | 2 | `[1, 3, 0, 2]` | board recorded |
+
+The search goes on in the same way and finds the second board, `[2, 0, 3, 1]`, from column 2 in row 0. In row 1 of the first attempt, column 0 is skipped as a used column and column 1 as a taken diagonal, without building anything below them.
+
+**Complexity:** O(n · n!) time in the worst case: the queen in row r has at most n − r free columns, so there are at most n! paths to the last row, fewer than e · n! calls in all, each scanning n columns; writing out a board costs O(n²). O(n) extra space for the sets, `cols` and the recursion, besides the output.

@@ -1,0 +1,112 @@
+---
+problem: cheapest-flights-within-k-stops
+hook: "One more flight per round, priced from last round's board only."
+entry: findCheapestPrice
+harness: function
+cases:
+  - args: [4, [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]], 0, 3, 1]
+    expect: 700
+  - args: [3, [[0, 1, 100], [1, 2, 100], [0, 2, 500]], 0, 2, 1]
+    expect: 200
+  - args: [3, [[0, 1, 100], [1, 2, 100], [0, 2, 500]], 0, 2, 0]
+    expect: 500
+  - args: [3, [[0, 1, 100]], 0, 2, 1]
+    expect: -1
+  - args: [4, [[0, 1, 1], [0, 2, 5], [1, 2, 1], [2, 3, 1]], 0, 3, 2]
+    expect: 3
+  - args: [4, [[0, 1, 1], [0, 2, 5], [1, 2, 1], [2, 3, 1]], 0, 3, 1]
+    expect: 6
+  - args: [3, [[0, 1, 1], [1, 0, 1], [1, 2, 5]], 0, 2, 3]
+    expect: 6
+# Every flight i -> j with i < j costs (j - i)^2, so the cheapest trip wants as many short hops as k allows.
+large:
+  args: "[100, [[i, j, (j - i) ** 2] for i in range(100) for j in range(i + 1, 100)], 0, 99, 50]"
+  expect: 195
+---
+
+## Intuition
+
+Think of a departures board that lists, for every city, the cheapest fare from the start using at most a certain number of flights. With zero flights only the start city has a price. To allow one more flight, take every route on the timetable and see whether "last board's price for its origin, plus this fare" beats the price for its destination. Doing this k + 1 times gives the cheapest fares with at most k stops. The one rule: each round must read the board as it was before the round began, or a single round could chain several flights together.
+
+## Brute force
+
+Fly every possible route out of `src` with at most `k + 1` flights, and remember the cheapest that lands on `dst`.
+
+1. Build `graph`, the flights out of each city.
+2. `fly(city, cost, legs_left)`: on reaching `dst`, record `cost` in `best` and stop.
+3. Otherwise, if flights remain, try every flight out of `city`.
+4. Start with `fly(src, 0, k + 1)` and return `best`, or -1 if nothing landed.
+
+```python
+class Solution:
+    def findCheapestPrice(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+        graph = defaultdict(list)
+        for u, v, price in flights:
+            graph[u].append((v, price))
+        best = float('inf')
+
+        def fly(city: int, cost: int, legs_left: int) -> None:
+            nonlocal best
+            if city == dst:
+                best = min(best, cost)
+                return
+            if legs_left == 0:
+                return
+            for to, price in graph[city]:
+                fly(to, cost + price, legs_left - 1)
+
+        fly(src, 0, k + 1)
+        return best if best != float('inf') else -1
+```
+
+Trace for `n = 4`, `flights = [[0, 1, 1], [0, 2, 5], [1, 2, 1], [2, 3, 1]]`, `src = 0`, `dst = 3`, `k = 2`, one row per call:
+
+| city | cost | legs_left | best afterwards |
+|---|---|---|---|
+| 0 | 0 | 3 | inf |
+| 1 | 1 | 2 | inf |
+| 2 | 2 | 1 | inf |
+| 3 | 3 | 0 | 3 |
+| 2 | 5 | 2 | 3 |
+| 3 | 6 | 1 | 3 |
+
+City 2 is flown out of twice, once per way of reaching it. The answer is 3.
+
+**Complexity:** O(d^(k+1)) time, where d is the most flights out of one city: every sequence of up to k + 1 flights is tried. O(k) stack space.
+
+**What's wasted:** a city reached by several routes with the same number of flights used is explored again for each of them, though only the cheapest of those arrivals can matter. One price per city per flight count is enough.
+
+## Optimal
+
+Keep `prices`, the cheapest fare to each city with the flights allowed so far, and relax every flight once per round for `k + 1` rounds, reading only last round's prices (Bellman-Ford with a round limit).
+
+1. Set `prices[src] = 0` and every other price to infinity.
+2. Each round, copy `prices` into `nxt`.
+3. For every flight `u → v`, lower `nxt[v]` to `prices[u] + price` if that is cheaper, then let `prices` become `nxt`.
+4. After `k + 1` rounds, return `prices[dst]`, or -1 if it is still infinite.
+
+```python
+class Solution:
+    def findCheapestPrice(self, n: int, flights: List[List[int]], src: int, dst: int, k: int) -> int:
+        prices = [float('inf')] * n      # prices[c]: cheapest fare to c with the flights allowed so far
+        prices[src] = 0
+        for _ in range(k + 1):           # k stops means k + 1 flights
+            nxt = prices[:]              # read last round's prices only
+            for u, v, price in flights:
+                if prices[u] + price < nxt[v]:
+                    nxt[v] = prices[u] + price
+            prices = nxt
+        return prices[dst] if prices[dst] != float('inf') else -1
+```
+
+Trace for the same input, `prices` after each round:
+
+| round | flights allowed | prices |
+|---|---|---|
+| 1 | 1 | `[0, 1, 5, inf]` |
+| 2 | 2 | `[0, 1, 2, 6]` |
+| 3 | 3 | `[0, 1, 2, 3]` |
+
+In round 1, the flight `1 → 2` reads the old `prices[1]`, which is still infinite, so the two-flight route to city 2 has to wait for round 2. The answer is `prices[3] = 3`. With `k = 1` the loop stops after round 2 and the answer is 6.
+
+**Complexity:** O(k · (n + E)) time for E flights: k + 1 rounds, each copying n prices and relaxing every flight once. O(n) space for `prices` and `nxt`.

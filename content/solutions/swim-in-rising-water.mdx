@@ -1,0 +1,106 @@
+---
+problem: swim-in-rising-water
+hook: "Enter the lowest edge square next; the highest entered is the time."
+entry: swimInWater
+harness: function
+cases:
+  - args: [[[0, 2], [1, 3]]]
+    expect: 3
+  - args: [[[0, 1, 2, 3, 4], [24, 23, 22, 21, 5], [12, 13, 14, 15, 16], [11, 17, 18, 19, 20], [10, 9, 8, 7, 6]]]
+    expect: 16
+  - args: [[[0]]]
+    expect: 0
+  - args: [[[0, 3, 4], [1, 8, 5], [7, 6, 2]]]
+    expect: 5
+  - args: [[[3, 2], [0, 1]]]
+    expect: 3
+  - args: [[[0, 1, 2], [7, 8, 3], [6, 5, 4]]]
+    expect: 4
+# No large: at LeetCode's 50 x 50 limit, a threshold t can reach at most t + 1 cells, so the Brute force's worst
+# case is about 3 million cell visits. A grid built for that (low values row by row, the 50 highest as a wall across
+# the second-last row) takes about 1.3 s, inside the 2 s limit, so no legal grid reliably separates it.
+---
+
+## Intuition
+
+Picture the grid as a landscape slowly being flooded: at time t, every square of height t or less is under water and you can swim across it. Instead of waiting and checking, act like the water yourself. Start in the top-left square and keep spreading into whichever square on your edge is lowest. The highest square you ever had to spread into is the time at which the water would first have joined the two corners.
+
+## Brute force
+
+Try each time `t` from the higher of the two corner heights upward, and search the squares of height at most `t`.
+
+1. For each `t`, run a depth-first search from the top-left through squares with `grid[nr][nc] <= t`.
+2. If the search reaches the bottom-right square, return `t`.
+3. Otherwise try the next `t`.
+
+```python
+class Solution:
+    def swimInWater(self, grid: List[List[int]]) -> int:
+        n = len(grid)
+        for t in range(max(grid[0][0], grid[n - 1][n - 1]), n * n):
+            seen = {(0, 0)}
+            stack = [(0, 0)]
+            while stack:
+                r, c = stack.pop()
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in seen and grid[nr][nc] <= t:
+                        seen.add((nr, nc))
+                        stack.append((nr, nc))
+            if (n - 1, n - 1) in seen:
+                return t
+```
+
+Trace for `grid = [[0, 3, 4], [1, 8, 5], [7, 6, 2]]`:
+
+| t | heights reached | corner? |
+|---|---|---|
+| 2 | 0, 1 | no |
+| 3 | 0, 1, 3 | no |
+| 4 | 0, 1, 3, 4 | no |
+| 5 | 0, 1, 2, 3, 4, 5 | yes: return 5 |
+
+**Complexity:** O(n⁴) time for an n × n grid: up to n² values of `t`, each with a search over up to n² squares. O(n²) space for `seen` and the stack.
+
+**What's wasted:** each `t` searches again from the start, re-walking the squares every smaller `t` had already reached (0 and 1 are walked four times above). The search could keep its region and only grow it, one lowest square at a time.
+
+## Optimal
+
+Spread from the top-left with a min-heap of edge squares by height, always entering the lowest, and track the highest height entered so far as `level`.
+
+1. Put the top-left square on the heap and mark it `seen`.
+2. Pop the lowest square and raise `level` to its height if needed.
+3. If it is the bottom-right square, return `level`.
+4. Otherwise push each unseen neighbour and mark it `seen`.
+
+```python
+class Solution:
+    def swimInWater(self, grid: List[List[int]]) -> int:
+        n = len(grid)
+        seen = {(0, 0)}
+        heap = [(grid[0][0], 0, 0)]
+        level = 0                        # highest square entered so far
+        while heap:
+            h, r, c = heappop(heap)
+            level = max(level, h)
+            if (r, c) == (n - 1, n - 1):
+                return level
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= nr < n and 0 <= nc < n and (nr, nc) not in seen:
+                    seen.add((nr, nc))
+                    heappush(heap, (grid[nr][nc], nr, nc))
+```
+
+Trace for the same grid:
+
+| popped h | square | level | pushed heights |
+|---|---|---|---|
+| 0 | (0, 0) | 0 | 1, 3 |
+| 1 | (1, 0) | 1 | 7, 8 |
+| 3 | (0, 1) | 3 | 4 |
+| 4 | (0, 2) | 4 | 5 |
+| 5 | (1, 2) | 5 | 2 |
+| 2 | (2, 2) | 5 | corner: return 5 |
+
+The corner itself is only 2, but the 5 had to be crossed to reach it, so `level` stays 5. The 7 and the 8 were never needed.
+
+**Complexity:** O(n² log n) time: each square is pushed and popped at most once, at O(log n²) = O(log n) per heap operation. O(n²) space for `seen` and the heap.

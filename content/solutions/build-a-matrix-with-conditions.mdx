@@ -1,0 +1,176 @@
+---
+problem: build-a-matrix-with-conditions
+hook: "Rows and columns are two separate queues; line each one up."
+entry: buildMatrix
+harness: custom
+# Many matrices can be right, so check validates the answer instead of comparing it with one: each case gives k,
+# the row and column rules, and whether a matrix exists. A valid answer is k x k, holds 1..k once each with 0
+# elsewhere, and obeys every rule. No large: harness custom can't have one. The Brute force's worst case at
+# LeetCode's limits (k = 400 numbers in a chain, 10,000 rules) takes about 0.1 s anyway.
+check: |
+  def run(Solution, case):
+      k, rows, cols = case['k'], case['rows'], case['cols']
+      got = Solution().buildMatrix(k, [r[:] for r in rows], [c[:] for c in cols])
+      if not case['possible']:
+          assert got == [], f'expected [], got {got}'
+          return
+      assert len(got) == k and all(len(row) == k for row in got), f'not a {k} x {k} matrix: {got}'
+      where = {}
+      for i, row in enumerate(got):
+          for j, x in enumerate(row):
+              if x != 0:
+                  assert 1 <= x <= k and x not in where, f'bad or repeated value {x}: {got}'
+                  where[x] = (i, j)
+      assert len(where) == k, f'some of 1..{k} are missing: {got}'
+      for a, b in rows:
+          assert where[a][0] < where[b][0], f'{a} must be in a row above {b}: {got}'
+      for a, b in cols:
+          assert where[a][1] < where[b][1], f'{a} must be in a column left of {b}: {got}'
+cases:
+  - k: 3
+    rows: [[1, 2], [3, 2]]
+    cols: [[2, 1], [3, 2]]
+    possible: true
+  - k: 3
+    rows: [[1, 2], [2, 3], [3, 1], [2, 3]]
+    cols: [[2, 1]]
+    possible: false
+  - k: 2
+    rows: [[1, 2]]
+    cols: [[1, 2], [2, 1]]
+    possible: false
+  - k: 4
+    rows: [[1, 2], [2, 3], [3, 4]]
+    cols: [[4, 3], [3, 2], [2, 1]]
+    possible: true
+  - k: 3
+    rows: [[1, 2], [1, 2]]
+    cols: [[3, 1]]
+    possible: true
+  - k: 4
+    rows: [[1, 2]]
+    cols: [[3, 4]]
+    possible: true
+  - k: 2
+    rows: [[2, 1]]
+    cols: [[2, 1]]
+    possible: true
+  - k: 3
+    rows: [[1, 2], [2, 3], [3, 2]]
+    cols: [[1, 3]]
+    possible: false
+---
+
+## Intuition
+
+The row rules only care about which row each number sits in, and the column rules only about its column, so they are two separate puzzles. Each one is like lining people up for a photo when some insist on standing ahead of others: keep calling forward anyone who no longer has to wait for someone still in the crowd. If the crowd ever has people left but nobody free to step forward, the rules go round in a circle and no line exists. With a row line and a column line, put each number at its row position and column position; every number gets its own row and its own column.
+
+## Brute force
+
+Build each order in rounds: every round, scan all the rules to see which numbers are still blocked, and place every number that isn't.
+
+1. `order(rules)`: each round, mark as `blocked` every number with a rule from a number not yet placed.
+2. Place every unplaced number that isn't blocked; if there is none, the rules form a cycle: return `[]`.
+3. Get `rows` and `cols` this way; if either is empty, return `[]`.
+4. Put each number `x` at row `row_of[x]` and column `col_of[x]`.
+
+```python
+class Solution:
+    def buildMatrix(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> List[List[int]]:
+        def order(rules: List[List[int]]) -> List[int]:
+            placed = []
+            done = [False] * (k + 1)
+            while len(placed) < k:
+                blocked = set()                  # numbers still waiting on an unplaced number
+                for a, b in rules:
+                    if not done[a]:
+                        blocked.add(b)
+                ready = [x for x in range(1, k + 1) if not done[x] and x not in blocked]
+                if not ready:
+                    return []                    # everyone left waits on someone left: a cycle
+                for x in ready:
+                    done[x] = True
+                    placed.append(x)
+            return placed
+
+        rows, cols = order(rowConditions), order(colConditions)
+        if not rows or not cols:
+            return []
+        row_of = {x: i for i, x in enumerate(rows)}
+        col_of = {x: j for j, x in enumerate(cols)}
+        matrix = [[0] * k for _ in range(k)]
+        for x in range(1, k + 1):
+            matrix[row_of[x]][col_of[x]] = x
+        return matrix
+```
+
+Trace for `k = 3`, `rowConditions = [[1, 2], [3, 2]]`, `colConditions = [[2, 1], [3, 2]]`:
+
+| rules | round | blocked | ready |
+|---|---|---|---|
+| rows | 1 | 2 | 1, 3 |
+| rows | 2 | – | 2 |
+| cols | 1 | 1, 2 | 3 |
+| cols | 2 | 1 | 2 |
+| cols | 3 | – | 1 |
+
+So `rows = [1, 3, 2]` and `cols = [3, 2, 1]`, which gives `[[0, 0, 1], [3, 0, 0], [0, 2, 0]]`.
+
+**Complexity:** O(k · (k + C)) time for C rules: up to k rounds per order, each scanning every rule and every number. Then O(k²) to fill the matrix. O(k² + C) space, mostly the matrix.
+
+**What's wasted:** every round rescans all the rules, though the only rules whose status changed are those leaving the numbers placed in the previous round. Counting, for each number, how many rules still point at it would let each rule be looked at once.
+
+## Optimal
+
+Order each rule set with Kahn's topological sort: count the rules pointing at each number, and place numbers as their count drops to zero.
+
+1. `order(rules)`: record `after[a]` for each rule, and `waiting[b]`, the number of rules pointing at `b`.
+2. Start a `queue` with every number whose `waiting` is 0.
+3. Pop `a`, place it, and lower `waiting[b]` for each `b` in `after[a]`, queueing any that reach 0.
+4. If fewer than `k` numbers were placed, there is a cycle: return `[]`. Build the matrix as before.
+
+```python
+class Solution:
+    def buildMatrix(self, k: int, rowConditions: List[List[int]], colConditions: List[List[int]]) -> List[List[int]]:
+        def order(rules: List[List[int]]) -> List[int]:
+            after = defaultdict(list)
+            waiting = [0] * (k + 1)              # waiting[x]: rules from numbers not yet placed
+            for a, b in rules:
+                after[a].append(b)
+                waiting[b] += 1
+            queue = deque(x for x in range(1, k + 1) if waiting[x] == 0)
+            placed = []
+            while queue:
+                a = queue.popleft()
+                placed.append(a)
+                for b in after[a]:
+                    waiting[b] -= 1
+                    if waiting[b] == 0:
+                        queue.append(b)
+            return placed if len(placed) == k else []
+
+        rows, cols = order(rowConditions), order(colConditions)
+        if not rows or not cols:
+            return []
+        row_of = {x: i for i, x in enumerate(rows)}
+        col_of = {x: j for j, x in enumerate(cols)}
+        matrix = [[0] * k for _ in range(k)]
+        for x in range(1, k + 1):
+            matrix[row_of[x]][col_of[x]] = x
+        return matrix
+```
+
+Trace for the same input:
+
+| rules | a popped | placed | queue afterwards |
+|---|---|---|---|
+| rows | 1 | 1 | 3 |
+| rows | 3 | 1, 3 | 2 |
+| rows | 2 | 1, 3, 2 | – |
+| cols | 3 | 3 | 2 |
+| cols | 2 | 3, 2 | 1 |
+| cols | 1 | 3, 2, 1 | – |
+
+Number 2 waits for two row rules, and joins the queue only when 3, the second of them, is placed. The matrix is again `[[0, 0, 1], [3, 0, 0], [0, 2, 0]]`.
+
+**Complexity:** O(k + C) time per order, since each rule is used once when its first number is placed, plus O(k²) to fill the matrix. O(k² + C) space.

@@ -1,0 +1,111 @@
+---
+problem: add-two-numbers
+hook: "Column addition from the ones up: write the digit, carry the ten."
+entry: addTwoNumbers
+harness: function
+args: [listnode, listnode]
+returns: listnode
+cases:
+  - args: [[7, 5], [6, 4, 9]]
+    expect: [3, 0, 0, 1]
+  - args: [[0], [0]]
+    expect: [0]
+  - args: [[9, 9, 9], [1]]
+    expect: [0, 0, 0, 1]
+  - args: [[5], [5]]
+    expect: [0, 1]
+  - args: [[1, 8], [0]]
+    expect: [1, 8]
+  - args: [[2, 4, 6], [3, 5]]
+    expect: [5, 9, 6]
+# No large: LeetCode allows at most 100 digits per number, which the big-integer brute force handles in well
+# under the 2 s limit, so no input of LeetCode's size separates the approaches.
+---
+
+## Intuition
+
+This is the column addition you learned at school, with one convenience: the lists already start at the ones digit, which is where addition starts. Add the two digits in a column plus whatever was carried, write down the last digit of that sum, and carry the ten, if there is one, to the next column. When one number runs out of digits, treat its missing digits as 0, and if a carry is left over at the very end, it becomes one more digit.
+
+## Brute force
+
+Turn each list into an ordinary integer, add the two integers, and turn the sum back into a list of digits.
+
+1. Read each list into a `number`, multiplying each digit by its `place` (1, 10, 100, …).
+2. Add the two numbers into `total`.
+3. Peel digits off `total` with `% 10` and `// 10`, ones digit first, into new nodes.
+
+```python
+class Solution:
+    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+        def to_int(node):
+            number, place = 0, 1
+            while node:
+                number += node.val * place
+                place *= 10
+                node = node.next
+            return number
+
+        total = to_int(l1) + to_int(l2)
+        dummy = tail = ListNode()
+        while True:                       # runs at least once, so a total of 0 gives [0]
+            tail.next = ListNode(total % 10)
+            tail = tail.next
+            total //= 10
+            if total == 0:
+                return dummy.next
+```
+
+Trace for `l1 = 7 → 5`, `l2 = 6 → 4 → 9`:
+
+| list | number |
+|---|---|
+| `l1` | 57 |
+| `l2` | 946 |
+| sum | `total` = 1003 |
+
+Peeling 1003 from the ones digit gives `3 → 0 → 0 → 1`.
+
+**Complexity:** O(L²) time, where L is the length of the longer list: the numbers have up to 100 digits, and each step on a Python integer that size costs time in proportion to its length. O(L) extra space for the integers. It only works because Python integers have no size limit; in most languages a 100-digit number overflows.
+
+**What's wasted:** building whole integers redoes, in big-number arithmetic, work that the digits already allow one column at a time. Adding column by column needs only one digit from each list and a carry of 0 or 1.
+
+## Optimal
+
+Walk both lists together, adding the two digits and the `carry`, and append the last digit of each `digit_sum` as a new node.
+
+1. Start a `dummy` node with `tail` on it, and `carry` at 0.
+2. While either list has digits or `carry` is not 0, start `digit_sum` at `carry` and add each list's current digit, if it has one.
+3. Split `digit_sum` into the new `carry` (the tens) and `digit` (the ones).
+4. Append `digit` after `tail`, step on, and finally return `dummy.next`.
+
+```python
+class Solution:
+    def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+        dummy = tail = ListNode()
+        carry = 0
+        while l1 or l2 or carry:
+            digit_sum = carry
+            if l1:
+                digit_sum += l1.val
+                l1 = l1.next
+            if l2:
+                digit_sum += l2.val
+                l2 = l2.next
+            carry, digit = divmod(digit_sum, 10)   # carry is 0 or 1
+            tail.next = ListNode(digit)
+            tail = tail.next
+        return dummy.next
+```
+
+Trace for `l1 = 7 → 5`, `l2 = 6 → 4 → 9`:
+
+| l1.val | l2.val | digit_sum | digit | carry afterwards |
+|---|---|---|---|---|
+| 7 | 6 | 13 | 3 | 1 |
+| 5 | 4 | 10 | 0 | 1 |
+| (none) | 9 | 10 | 0 | 1 |
+| (none) | (none) | 1 | 1 | 0 |
+
+The last row runs only because `carry` is still 1 after both lists end, and it adds the leading 1: `3 → 0 → 0 → 1`, which is 1003.
+
+**Complexity:** O(max(m, n)) time for lists of m and n digits, one pass per column plus at most one for a final carry. O(1) extra space besides the answer's nodes.

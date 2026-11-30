@@ -1,0 +1,126 @@
+---
+problem: climbing-stairs
+hook: "Every step's chalk mark sums the two marks just below it."
+entry: climbStairs
+harness: function
+cases:
+  - args: [1]
+    expect: 1
+  - args: [2]
+    expect: 2
+  - args: [3]
+    expect: 3
+  - args: [5]
+    expect: 8
+  - args: [10]
+    expect: 89
+  - args: [20]
+    expect: 10946
+large:
+  args: "[45]"
+  expect: 1836311903
+---
+
+## Intuition
+
+Stand on the top step and ask how you got there. Your last move started either one step below or two steps below, so the ways to reach the top are the ways to reach the step below plus the ways to reach the step two below. Walk up from the floor and chalk a number on each step: the floor and step 1 each get 1, and every step after that gets the sum of the two numbers just under it. The number on step n is the answer.
+
+## Brute force
+
+Write the rule as it reads: the ways to reach step `n` are the ways to reach `n - 1` plus the ways to reach `n - 2`, each found by its own recursive call.
+
+1. If `n` is 0 or 1, there is exactly one way: return 1.
+2. Otherwise call `climbStairs` on `n - 1` and on `n - 2`.
+3. Return the sum of the two answers.
+
+```python
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        if n <= 1:
+            return 1
+        return self.climbStairs(n - 1) + self.climbStairs(n - 2)
+```
+
+Trace for `n = 5`, counting how often each step is asked for:
+
+| n | times called |
+|---|---|
+| 5 | 1 |
+| 4 | 1 |
+| 3 | 2 |
+| 2 | 3 |
+| 1 | 5 |
+| 0 | 3 |
+
+That is 15 calls to return 8. The counts grow like the answers themselves: `n = 30` takes 2,692,537 calls and `n = 45` takes 3,672,623,805.
+
+**Complexity:** O(φⁿ) time, where φ ≈ 1.618, because the call count grows by about that factor per extra step. O(n) stack space, since the deepest chain of calls goes `n`, `n - 1`, …, 1.
+
+**What's wasted:** the same step is worked out again in every branch that reaches it: in the trace, step 1 is computed five times and step 2 three times. Each step's count never changes, so it only needs computing once.
+
+## Better
+
+Keep the recursion, but let `@cache` remember each step's answer, so every repeat request is a lookup (memoisation).
+
+1. Define `ways(i)` with the same rule: 1 for `i` of 0 or 1, else `ways(i - 1) + ways(i - 2)`.
+2. Wrap it in `@cache`, which stores each answer the first time it is computed.
+3. Return `ways(n)`.
+
+```python
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        @cache
+        def ways(i: int) -> int:
+            if i <= 1:
+                return 1
+            return ways(i - 1) + ways(i - 2)
+
+        return ways(n)
+```
+
+Trace for `n = 5`. The first call dives straight down to `ways(1)`; then each step's answer is computed once, on the way back up, in this order:
+
+| i | ways(i - 1) | ways(i - 2) | ways(i) |
+|---|---|---|---|
+| 2 | 1 | 1 | 2 |
+| 3 | 2 | 1 | 3 |
+| 4 | 3 | 2 | 5 |
+| 5 | 5 | 3 | 8 |
+
+Each `ways(i - 2)` on the way up was already stored, so it costs a lookup.
+
+**Complexity:** O(n) time: each of the n + 1 steps is computed once. O(n) space for the cache and for the call stack, which goes n calls deep before the first answer is stored.
+
+**What's wasted:** the cache keeps every step's count, but each new step only reads the two just below it. And the stack exists only to reach step 1 before building upwards, which a loop can do directly.
+
+## Optimal
+
+Build the counts upwards in a loop, keeping only the last two in `a` and `b`.
+
+1. Set `a` and `b` to the ways to reach step 0 and step 1, both 1.
+2. For each `step` from 2 to `n`, the new count is `a + b`.
+3. Shift along: `a` takes the old `b`, and `b` takes the new count.
+4. Return `b`.
+
+```python
+class Solution:
+    def climbStairs(self, n: int) -> int:
+        a, b = 1, 1                  # ways to reach step 0 and step 1
+        for step in range(2, n + 1):
+            a, b = b, a + b
+        return b
+```
+
+Trace for `n = 5`:
+
+| step | a | b |
+|---|---|---|
+| start | 1 | 1 |
+| 2 | 1 | 2 |
+| 3 | 2 | 3 |
+| 4 | 3 | 5 |
+| 5 | 5 | 8 |
+
+The answer is `b = 8`. For `n = 1` the loop runs zero times and `b = 1` is returned.
+
+**Complexity:** O(n) time, one addition per step. O(1) space: two variables, no stack.

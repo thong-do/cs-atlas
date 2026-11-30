@@ -1,0 +1,109 @@
+---
+problem: coin-change
+hook: "Price every smaller amount first; each is one coin past another."
+entry: coinChange
+harness: function
+cases:
+  - args: [[1, 2, 5], 11]
+    expect: 3
+  - args: [[2], 3]
+    expect: -1
+  - args: [[1], 0]
+    expect: 0
+  - args: [[1, 3, 4], 6]
+    expect: 2
+  - args: [[10, 5, 2, 1], 18]
+    expect: 4
+  - args: [[5], 5]
+    expect: 1
+  - args: [[1], 3]
+    expect: 3
+  - args: [[3, 7], 11]
+    expect: -1
+large:
+  args: "[[186, 419, 83, 408], 10000]"
+  expect: 25
+---
+
+## Intuition
+
+Picture a cashier who must hand over an exact amount in as few coins as possible. Whatever the best handful is, it has some last coin, and the rest of the handful is the best way to make the amount minus that coin. So if you already knew the fewest coins for every smaller amount, you would try each coin as the last one and keep the cheapest. Start from 0 coins for 0 and fill in the amounts 1, 2, 3, … in order; grabbing the biggest coin first is not safe, as 6 from coins 1, 3 and 4 shows (4 + 1 + 1 against 3 + 3).
+
+## Brute force
+
+Let `fewest(a)` be the fewest coins that make `a`, and try every coin as the last one with recursion.
+
+1. Making 0 takes no coins.
+2. For each coin `c` that fits, the answer could be `fewest(a - c) + 1`.
+3. Keep the smallest; if no coin leads to 0, `fewest(a)` stays infinite.
+4. Return `fewest(amount)`, or -1 if it is infinite.
+
+```python
+class Solution:
+    def coinChange(self, coins: List[int], amount: int) -> int:
+        def fewest(a: int) -> float:     # fewest coins that make a (inf if none)
+            if a == 0:
+                return 0
+            best = float('inf')
+            for c in coins:
+                if c <= a:
+                    best = min(best, fewest(a - c) + 1)
+            return best
+
+        result = fewest(amount)
+        return result if result != float('inf') else -1
+```
+
+Trace for `coins = [1, 3, 4]`, `amount = 6`:
+
+| a | fewest(a) | times called |
+|---|---|---|
+| 6 | 2 | 1 |
+| 5 | 2 | 1 |
+| 4 | 1 | 1 |
+| 3 | 1 | 2 |
+| 2 | 2 | 4 |
+| 1 | 1 | 6 |
+| 0 | 0 | 9 |
+
+24 calls for an amount of 6. With coins `[10, 5, 2, 1]` and amount 27 it is already about 2.8 million.
+
+**Complexity:** O(k^(a/m)) time in the worst case for k coins, amount a and smallest coin m, since each call branches up to k ways and the chain can be a/m coins long. O(a/m) stack space for that chain.
+
+**What's wasted:** `fewest(a)` depends only on `a`, but it is recomputed every time a different mix of coins arrives at the same remaining amount: `fewest(1)` six times above. There are only `amount + 1` different amounts, so each can be solved once, smallest first.
+
+## Optimal
+
+Fill a table `dp` for every amount from 0 up to `amount`, each entry built from the entries one coin smaller (bottom-up DP).
+
+1. Set `dp[0] = 0` and every other entry to `INF = amount + 1`, more coins than could ever be needed.
+2. For each amount `a` from 1 up, try each coin `c` that fits: `dp[a - c] + 1` coins.
+3. Keep the smallest in `dp[a]`.
+4. Return `dp[amount]`, or -1 if it is still `INF`.
+
+```python
+class Solution:
+    def coinChange(self, coins: List[int], amount: int) -> int:
+        INF = amount + 1                 # even all 1s would need only amount coins
+        dp = [0] + [INF] * amount        # dp[a] = fewest coins that make a
+        for a in range(1, amount + 1):
+            for c in coins:
+                if c <= a and dp[a - c] + 1 < dp[a]:
+                    dp[a] = dp[a - c] + 1
+        return dp[amount] if dp[amount] != INF else -1
+```
+
+Trace for `coins = [1, 3, 4]`, `amount = 6`; each column is `dp[a - c] + 1` for one coin (– if it doesn't fit):
+
+| a | c = 1 | c = 3 | c = 4 | dp[a] |
+|---|---|---|---|---|
+| 1 | 1 | – | – | 1 |
+| 2 | 2 | – | – | 2 |
+| 3 | 3 | 1 | – | 1 |
+| 4 | 2 | 2 | 1 | 1 |
+| 5 | 2 | 3 | 2 | 2 |
+| 6 | 3 | 2 | 3 | 2 |
+
+The answer is `dp[6] = 2`, from 3 + 3. At `a = 6` the coin 4 gives 3 coins, because `dp[2]` is 2: the greedy pick loses.
+
+**Complexity:** O(amount × k) time for k coins: one check per coin per amount. O(amount) space for `dp`.

@@ -81,7 +81,7 @@ Keep a dictionary from key to a node in a doubly linked list ordered from least 
 2. On `get`, look the node up in `nodes`; if found, `_unlink` it, `_add_newest` it and return its value.
 3. On `put` of an existing key, update the value and `_unlink` the node.
 4. On `put` of a new key when full, `_unlink` the node after `oldest` and drop its key from `nodes`.
-5. Make the new node, store it in `nodes`, and `_add_newest` it.
+5. For a new key, make the node and store it in `nodes`; either way, `_add_newest` it.
 
 ```python
 class Node:

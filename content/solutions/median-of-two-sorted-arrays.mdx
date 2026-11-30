@@ -66,7 +66,7 @@ Binary search the cut `i` in the shorter array `a`; the cut `j` in `b` is whatev
 2. Try `i` in the middle of `lo` to `hi`, and set `j` to `half - i`.
 3. If `a_left` is above `b_right`, `a` gave too many: `hi = i - 1`.
 4. If `b_left` is above `a_right`, `a` gave too few: `lo = i + 1`.
-5. Otherwise the median is the largest left value, or the average of it and the smallest right value when the total is even.
+5. Otherwise the median is the largest left value, or its average with the smallest right value if the total is even.
 
 ```python
 class Solution:

@@ -20,7 +20,8 @@ cases:
     expect: [1, 1, 1, 2, 3]
   - args: [[-9, -2], [-5, 7]]
     expect: [-9, -5, -2, 7]
-# No large: LeetCode allows at most 50 nodes per list, so no input of LeetCode's size separates the approaches.
+# No large: LeetCode allows at most 50 nodes per list, and both approaches are linear in CPython anyway (its sort
+# merges the two sorted runs in one pass), so no input separates them.
 ---
 
 ## Intuition
@@ -60,7 +61,7 @@ Trace for `list1 = 1 → 4`, `list2 = 2 → 3 → 6`:
 
 The new list is `1 → 2 → 3 → 4 → 6`.
 
-**Complexity:** O((m + n) log(m + n)) time for lists of m and n nodes, from the sort (Python's sort happens to spot the two sorted runs and merge them in linear time, but the code doesn't rely on it). O(m + n) extra space for `values` and the new nodes.
+**Complexity:** O(m + n) time and extra space for lists of m and n nodes. A general sort would cost O((m + n) log(m + n)), but Python's sort spots the two sorted runs in `values` and merges them in one pass; either way every value is copied out and into a new node.
 
 **What's wasted:** both lists already arrive sorted, yet their values are copied out, sorted again and copied into m + n new nodes. Comparing just the two front nodes tells you which node comes next, and that node can be linked in as it is.
 

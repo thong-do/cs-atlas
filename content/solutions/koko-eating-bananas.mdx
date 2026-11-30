@@ -60,7 +60,7 @@ Trace for `piles = [3, 6, 7]`, `h = 6`:
 
 Binary search on the answer: look for the first speed in 1 to `max(piles)` whose `hours` fit in `h`.
 
-1. Start with `lo` at 1 and `hi` at the biggest pile, a speed that always finishes since `h` is at least the number of piles.
+1. Start with `lo` at 1 and `hi` at the biggest pile.
 2. Try the middle speed `k` and work out its `hours`.
 3. If `hours` is at most `h`, `k` might be the answer: keep it with `hi = k`.
 4. Otherwise every speed up to `k` is too slow: `lo = k + 1`.
@@ -69,7 +69,7 @@ Binary search on the answer: look for the first speed in 1 to `max(piles)` whose
 ```python
 class Solution:
     def minEatingSpeed(self, piles: List[int], h: int) -> int:
-        lo, hi = 1, max(piles)            # max(piles) always finishes in time
+        lo, hi = 1, max(piles)            # max(piles) always finishes: h is at least len(piles)
         while lo < hi:
             k = (lo + hi) // 2
             hours = sum((p + k - 1) // k for p in piles)

@@ -55,7 +55,7 @@ Trace for `nums = [2, 5, 8, 12, 16, 23, 31]`, `target = 16`:
 
 **Complexity:** O(n) time, because a missing `target` makes the loop look at all n values. O(1) extra space.
 
-**What's wasted:** after seeing `nums[0] = 2 < 16`, the scan still looks at values it already knows are too small. Because the list is sorted, one comparison at the middle rules out a whole half at once.
+**What's wasted:** the scan compares 16 with 2, 5, 8 and 12 one by one. Because the list is sorted, a single comparison with the middle value, 12, would have ruled out all four at once.
 
 ## Optimal
 

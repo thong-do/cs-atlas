@@ -68,10 +68,10 @@ Node 5 is a block of one, so it is left alone, and relinking gives `2 → 1 → 
 
 Walk the list group by group: check that `k` nodes remain, reverse them in place, and splice the reversed group between `group_prev` and `group_next`.
 
-1. Start `group_prev` on a `dummy` in front of the head, and step `kth` ahead `k` nodes; if the list ends first, return `dummy.next`.
-2. Save `group_next`, the node after `kth`, and reverse the group, starting `prev` at `group_next` so the group's new tail links onwards.
-3. Link `group_prev` to `kth`, the group's new first node.
-4. Move `group_prev` to the group's old first node, now its last, and repeat.
+1. Start `group_prev` on a `dummy`; step `kth` ahead `k` nodes, returning `dummy.next` if the list ends first.
+2. Save `group_next`, the node after `kth`.
+3. Reverse the group, starting `prev` at `group_next` so its new tail links on.
+4. Link `group_prev` to `kth`, then move `group_prev` to the group's old first node, now its last.
 
 ```python
 class Solution:

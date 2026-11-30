@@ -81,7 +81,7 @@ class Solution:
         while n:
             if n & 1:                 # this bit of the exponent is set
                 result *= x
-            x *= x                    # x now stands for the next power of two
+            x *= x                    # x is now the base raised to the next power of two
             n >>= 1
         return result
 ```

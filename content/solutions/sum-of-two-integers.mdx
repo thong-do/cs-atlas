@@ -28,7 +28,7 @@ cases:
 
 ## Intuition
 
-Think of adding two numbers in columns on paper, but in binary, where each column only holds 0 or 1. In every column, the digit you write is 1 when exactly one of the two digits is 1, and you carry a 1 into the next column when both are. You can do that for all columns at once: write the no-carry digits, collect all the carries shifted one column left, and then add those two rows the same way. The carries move left each round, so after a few rounds there are none left. Negative numbers are stored as 32-bit patterns, so the work is kept to 32 columns.
+Think of adding two numbers in columns on paper, but in binary, where each column only holds 0 or 1. In every column, the digit you write is 1 when exactly one of the two digits is 1, and you carry a 1 into the next column when both are. You can do that for all columns at once: write the no-carry digits, collect all the carries shifted one column left, and then add those two rows the same way. The carries move left each round, so they soon run out. The answer is a 32-bit integer, so negatives are treated as 32-bit patterns and the work is kept to 32 columns; even the longest carry chain dies out within 32 rounds.
 
 ## Brute force
 

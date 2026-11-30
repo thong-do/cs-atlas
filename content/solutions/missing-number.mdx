@@ -16,8 +16,8 @@ cases:
     expect: 1
   - args: [[9, 6, 4, 2, 3, 5, 7, 0, 1]]
     expect: 8
-# No `large`: the Brute force's worst case is any input with n missing (about n²/2 comparisons, whatever the
-# order). At LeetCode's maximum, n = 10,000, that takes about 0.4 s in CPython, so no legal input separates it.
+# No `large`: the Brute force's worst case is about n²/2 comparisons (e.g. any input missing n). At LeetCode's
+# maximum, n = 10,000, that takes about 0.4 s in CPython, so no legal input separates it.
 ---
 
 ## Intuition

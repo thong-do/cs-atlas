@@ -22,8 +22,8 @@ cases:
     expect: "1000"
   - args: ["105", "102"]
     expect: "10710"
-# No `large`: both approaches do O(m·n) digit work, and at LeetCode's maximum (200 digits each) the Brute force
-# finishes in about 20 ms in CPython, so no legal input separates them.
+# No `large`: the Brute force does O(n·(m + n)) digit work, at most about 80k digit steps at 200 × 200 digits,
+# which takes about 20 ms in CPython, so no legal input separates them.
 ---
 
 ## Intuition
@@ -87,31 +87,31 @@ Trace for `num1 = "12"`, `num2 = "34"`:
 
 ## Optimal
 
-Add each digit product directly into a list `pos` of m + n places, at `i + j` and `i + j + 1`, carrying as you go.
+Add each digit product directly into a list `boxes` of m + n places, at `i + j` and `i + j + 1`, carrying as you go.
 
-1. Make `pos`, a list of m + n zeros.
-2. For each `i` in `num1` and `j` in `num2`, both from the right, take `mul`, their digits' product.
-3. Add `pos[i + j + 1]` to `mul` as `total`; keep its ones digit there and carry its tens into `pos[i + j]`.
-4. Join `pos` into a string, strip leading zeros, and return "0" if nothing is left.
+1. Make `boxes`, a list of m + n zeros.
+2. For each `i` in `num1` and `j` in `num2`, both from the right, take `prod`, their digits' product.
+3. Add `boxes[i + j + 1]` to `prod` as `total`; keep its ones digit there and carry its tens into `boxes[i + j]`.
+4. Join `boxes` into a string, strip leading zeros, and return "0" if nothing is left.
 
 ```python
 class Solution:
     def multiply(self, num1: str, num2: str) -> str:
         m, n = len(num1), len(num2)
-        pos = [0] * (m + n)                   # an m-digit times an n-digit number has at most m + n digits
+        boxes = [0] * (m + n)                 # an m-digit times an n-digit number has at most m + n digits
         for i in range(m - 1, -1, -1):
             for j in range(n - 1, -1, -1):
-                mul = int(num1[i]) * int(num2[j])
-                total = mul + pos[i + j + 1]
-                pos[i + j + 1] = total % 10
-                pos[i + j] += total // 10      # carry the tens one box left
-        result = "".join(map(str, pos)).lstrip("0")
+                prod = int(num1[i]) * int(num2[j])
+                total = prod + boxes[i + j + 1]
+                boxes[i + j + 1] = total % 10
+                boxes[i + j] += total // 10    # carry the tens one box left
+        result = "".join(map(str, boxes)).lstrip("0")
         return result or "0"
 ```
 
 Trace for `num1 = "12"`, `num2 = "34"`:
 
-| i | j | mul | total | pos afterwards |
+| i | j | prod | total | boxes afterwards |
 |---|---|---|---|---|
 | 1 | 1 | 8 | 8 | `[0, 0, 0, 8]` |
 | 1 | 0 | 6 | 6 | `[0, 0, 6, 8]` |
@@ -120,4 +120,4 @@ Trace for `num1 = "12"`, `num2 = "34"`:
 
 At `(0, 1)` the product 4 lands on the 6 already in box 2, making 10: box 2 keeps 0 and box 1 gets the carry. Stripping the leading 0 gives `"408"`.
 
-**Complexity:** O(m · n) time: one digit product per pair of digits, then one join. O(m + n) extra space for `pos`.
+**Complexity:** O(m · n) time: one digit product per pair of digits, then one join. O(m + n) extra space for `boxes`.

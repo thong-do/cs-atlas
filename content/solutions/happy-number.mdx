@@ -108,6 +108,6 @@ Trace for `n = 2`:
 | 145 | 89 |
 | 42 | 42 |
 
-The walkers meet on 42 without `fast` ever reaching 1, so 2 is not happy. For `n = 19` the chain is 19, 82, 68, 100, 1, and `fast` reaches 1 on the second move.
+The walkers meet on 42 without `fast` ever reaching 1, so 2 is not happy. For `n = 19` the chain is 19, 82, 68, 100, 1, and `fast` reaches 1 in the second round.
 
 **Complexity:** O(log n) time: the first step reads the digits of `n`, and after that both walkers move among numbers below 1,000, so the loop ends within a small fixed number of rounds (at most 15 for every start below 1,000). O(1) extra space: two numbers.

@@ -1,0 +1,95 @@
+---
+problem: permutation-in-string
+hook: "Slide a frame of fixed width; match letter tallies, not order."
+entry: checkInclusion
+harness: function
+# No large: at LeetCode's maximum (both strings 10,000 letters) the Brute force's sorts run at C speed and take
+# about 2 seconds, right at the limit, so no input separates the approaches reliably.
+cases:
+  - args: ["ab", "xbay"]
+    expect: true
+  - args: ["ab", "axxb"]
+    expect: false
+  - args: ["a", "a"]
+    expect: true
+  - args: ["abc", "ab"]
+    expect: false
+  - args: ["aab", "abab"]
+    expect: true
+  - args: ["aab", "abba"]
+    expect: false
+  - args: ["xyz", "zzyxw"]
+    expect: true
+---
+
+## Intuition
+
+A rearrangement of a word has the same letters in the same amounts, only in a different order. So cut a frame exactly as wide as the short word and slide it along the long string one letter at a time. Each step, one letter enters on the right and one leaves on the left, so you can keep a running tally of the letters under the frame instead of recounting. The moment the tally matches the short word's tally, a rearrangement is sitting under the frame.
+
+## Brute force
+
+Check every stretch of `s2` as long as `s1`: sort its letters and compare with `s1`'s sorted letters.
+
+1. Sort `s1` once into `target`.
+2. For each start `i`, sort the stretch `s2[i:i + m]`, where `m` is the length of `s1`.
+3. Return `True` if it equals `target`; `False` if no stretch does.
+
+```python
+class Solution:
+    def checkInclusion(self, s1: str, s2: str) -> bool:
+        target = sorted(s1)
+        m = len(s1)
+        for i in range(len(s2) - m + 1):
+            if sorted(s2[i:i + m]) == target:
+                return True
+        return False
+```
+
+Trace for `s1 = "ab"`, `s2 = "xbay"`, so `target = ['a', 'b']`:
+
+| i | stretch | sorted | equals target? |
+|---|---|---|---|
+| 0 | `xb` | `['b', 'x']` | no |
+| 1 | `ba` | `['a', 'b']` | yes, return `True` |
+
+**Complexity:** O((n − m + 1) · m log m) time for n = len(s2): one sort of m letters per start. O(m) extra space for each sorted stretch.
+
+**What's wasted:** neighbouring stretches share all but one letter, yet each is sorted from scratch. A tally of letters can be updated as the stretch slides, adding the letter that enters and removing the one that leaves.
+
+## Optimal
+
+Slide a window of width `m` over `s2`, keeping a tally of its 26 letters in `window`, and compare it with `need`, the tally of `s1`.
+
+1. Fill `need` with the letter counts of `s1`.
+2. For each `right`, add `s2[right]` to `window`.
+3. Once the window is wider than `m`, remove `s2[right - m]`, the letter that slid out.
+4. Return `True` as soon as `window` equals `need`.
+
+```python
+class Solution:
+    def checkInclusion(self, s1: str, s2: str) -> bool:
+        m = len(s1)
+        need = [0] * 26
+        window = [0] * 26
+        for ch in s1:
+            need[ord(ch) - ord("a")] += 1
+        for right, ch in enumerate(s2):
+            window[ord(ch) - ord("a")] += 1
+            if right >= m:
+                window[ord(s2[right - m]) - ord("a")] -= 1    # the letter that slid out
+            if window == need:
+                return True
+        return False
+```
+
+Trace for `s1 = "ab"`, `s2 = "xbay"`, so `need` holds a 1 and b 1:
+
+| right | ch | dropped | window holds | equals need? |
+|---|---|---|---|---|
+| 0 | `x` | | x 1 | no |
+| 1 | `b` | | b 1, x 1 | no |
+| 2 | `a` | `x` | a 1, b 1 | yes, return `True` |
+
+At `right = 2` the window would be three letters wide, so the `x` that slid out is dropped first, and the tally now matches. If `s2` is shorter than `s1`, the window never reaches width `m` and the answer is `False`.
+
+**Complexity:** O(m + 26 · n) time, which is O(m + n): each comparison of the two tallies looks at 26 counts. O(1) extra space: two lists of 26 counts.

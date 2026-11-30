@@ -1,0 +1,114 @@
+---
+problem: minimum-window-substring
+hook: "Stretch until everything's covered, then pinch the tail while it stays covered."
+entry: minWindow
+harness: function
+cases:
+  - args: ["axxbab", "ab"]
+    expect: "ba"
+  - args: ["a", "a"]
+    expect: "a"
+  - args: ["a", "aa"]
+    expect: ""
+  - args: ["xyz", "q"]
+    expect: ""
+  - args: ["aA", "A"]
+    expect: "A"
+  - args: ["baacab", "aab"]
+    expect: "baa"
+  - args: ["pqrsqp", "qq"]
+    expect: "qrsq"
+large:
+  args: "['a' * 99999 + 'b', 'ab']"
+  expect: "ab"
+---
+
+## Intuition
+
+You have a shopping list, and the market is one long row of stalls. Walk along the row picking things up until your basket covers the whole list, counting repeats: a list with two eggs needs two eggs. Then see how much of the start of the walk you can give back: drop items from the earliest stall onward for as long as the basket still covers the list, noting the shortest stretch that worked. When dropping one more would leave something missing, walk on to the right until the list is covered again.
+
+## Brute force
+
+From every start, extend to the right until the stretch covers every letter of `t` with its count, and keep the shortest such stretch.
+
+1. Count the letters of `t` in `need`.
+2. For each start `i`, add letters `s[j]` to `window` as `j` moves right.
+3. The first time `window` covers `need`, compare the stretch with `best`, then move to the next start.
+
+```python
+class Solution:
+    def minWindow(self, s: str, t: str) -> str:
+        need = Counter(t)
+        best = ""
+        for i in range(len(s)):
+            window = Counter()
+            for j in range(i, len(s)):
+                window[s[j]] += 1
+                if all(window[c] >= need[c] for c in need):
+                    if best == "" or j - i + 1 < len(best):
+                        best = s[i:j + 1]
+                    break                     # longer stretches from i are no shorter
+        return best
+```
+
+Trace for `s = "axxbab"`, `t = "ab"`:
+
+| i | shortest cover from i | best |
+|---|---|---|
+| 0 | `axxb` | `axxb` |
+| 1 | `xxba` | `axxb` |
+| 2 | `xba` | `xba` |
+| 3 | `ba` | `ba` |
+| 4 | `ab` | `ba` |
+| 5 | none | `ba` |
+
+**Complexity:** O(n² · d) time for n = len(s) and d different letters in `t`: up to n² extensions, each followed by a check of d counts. O(n + d) extra space for `window`, `need` and the stretch kept in `best`.
+
+**What's wasted:** each start rebuilds `window` and rescans letters the previous start already counted, though moving the start one step only takes one letter out. Keeping one window, adding on the right and taking away on the left, counts each letter at most twice.
+
+## Optimal
+
+Grow a window on the right until it covers `t`, then shrink it from the left while it still covers `t`, recording the shortest cover; `have` counts the letters whose required count is met.
+
+1. Count `t` into `need`; `required` is how many different letters it has.
+2. Add `s[right]` to `window`; when its count reaches the count in `need`, add 1 to `have`.
+3. While `have` equals `required`, record the window if it is the shortest yet.
+4. Then take `s[left]` out, lowering `have` if its count drops below `need`, and move `left` on.
+
+```python
+class Solution:
+    def minWindow(self, s: str, t: str) -> str:
+        need = Counter(t)
+        window = Counter()
+        have, required = 0, len(need)         # letters whose count is met, out of all letters in t
+        left = 0
+        best_left, best_len = 0, len(s) + 1
+        for right, ch in enumerate(s):
+            window[ch] += 1
+            if ch in need and window[ch] == need[ch]:
+                have += 1
+            while have == required:           # covered: try to shrink from the left
+                if right - left + 1 < best_len:
+                    best_left, best_len = left, right - left + 1
+                out = s[left]
+                window[out] -= 1
+                if out in need and window[out] < need[out]:
+                    have -= 1
+                left += 1
+        return s[best_left:best_left + best_len] if best_len <= len(s) else ""
+```
+
+Trace for `s = "axxbab"`, `t = "ab"`:
+
+| right | ch | covering windows, as left moves | best |
+|---|---|---|---|
+| 0 | `a` | none | |
+| 1 | `x` | none | |
+| 2 | `x` | none | |
+| 3 | `b` | `axxb` | `axxb` |
+| 4 | `a` | `xxba`, `xba`, `ba` | `ba` |
+| 5 | `b` | `ab` | `ba` |
+
+At `right = 4` the window covers `t` again, and the tail pinches in twice, past both `x`s, before dropping the `b` would break the cover.
+
+**Complexity:** O(n + m) time for n = len(s) and m = len(t): counting `t`, then `right` and `left` each move at most n times with O(1) average work. O(d) extra space for d different letters in `need` and `window` (at most 52 letters).

@@ -99,12 +99,16 @@ class Solution:
             if state[c] == 2:
                 return False                        # already chalked safe
             state[c] = 1
-            if any(loops(p) for p in needs[c]):
-                return True
+            for p in needs[c]:                      # a plain loop: one stack frame per course
+                if loops(p):
+                    return True
             state[c] = 2
             return False
 
-        return not any(loops(c) for c in range(numCourses))
+        for c in range(numCourses):
+            if loops(c):
+                return False
+        return True
 ```
 
 Trace for the same input, one row per call:
@@ -119,3 +123,5 @@ Trace for the same input, one row per call:
 | 2 | 2 | done: `False` at once |
 
 **Complexity:** O(V + E) time for V courses and E pairs: each course is explored once, and each pair is followed once from its course. O(V + E) extra space for `needs`, plus O(V) for `state` and the recursion stack.
+
+On a chain of prerequisites the recursion goes one call per course, up to 2,000 deep, which LeetCode allows but plain CPython's default limit of 1,000 doesn't; elsewhere, use an explicit stack or the queue from Course Schedule II.

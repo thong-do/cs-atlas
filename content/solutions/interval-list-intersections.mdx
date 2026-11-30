@@ -30,7 +30,7 @@ Two people compare diaries to find when they are both busy, each diary listing i
 
 Compare every interval of `firstList` with every interval of `secondList`, and keep each pair's overlap when it isn't empty.
 
-1. For each interval `a_start`, `a_end` in `firstList`, pair it with each `b_start`, `b_end` in `secondList`.
+1. Pair each interval `a` in `firstList` with each interval `b` in `secondList`.
 2. Their overlap runs from `lo`, the later start, to `hi`, the earlier end.
 3. If `lo` is at most `hi`, append `[lo, hi]` to `result`.
 
@@ -38,10 +38,10 @@ Compare every interval of `firstList` with every interval of `secondList`, and k
 class Solution:
     def intervalIntersection(self, firstList: List[List[int]], secondList: List[List[int]]) -> List[List[int]]:
         result = []
-        for a_start, a_end in firstList:
-            for b_start, b_end in secondList:
-                lo = max(a_start, b_start)
-                hi = min(a_end, b_end)
+        for a in firstList:
+            for b in secondList:
+                lo = max(a[0], b[0])
+                hi = min(a[1], b[1])
                 if lo <= hi:                # equal means they share one point
                     result.append([lo, hi])
         return result

@@ -21,7 +21,9 @@ cases:
   - args: [[3, 4, 1, 1, 1, 1, 1]]
     expect: 3
 # Forty-one 2s: the Brute force follows every path through them (about 4·10⁸ calls). Short, but legal, and
-# only 41 calls deep.
+# only 41 calls deep. Kept short on purpose: at LeetCode's limits (10⁴ elements, jumps ≤ 1,000) the O(n²)
+# Better still passes (about 0.8 s on [1000] * 10⁴), so no legal large can catch a secretly quadratic
+# Optimal, and a long input would stop the Brute force by Python's recursion limit rather than by time.
 large:
   args: "[[2] * 41]"
   expect: 20

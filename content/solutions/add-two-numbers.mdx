@@ -74,7 +74,7 @@ Peeling 1003 from the ones digit gives `3 → 0 → 0 → 1`.
 Walk both lists together, adding the two digits and the `carry`, and append the last digit of each `digit_sum` as a new node.
 
 1. Start a `dummy` node with `tail` on it, and `carry` at 0.
-2. While a list has digits or `carry` is not 0, add `carry` and both current digits into `digit_sum`.
+2. While a list has digits or `carry` is not 0, add `carry` and whatever current digits remain into `digit_sum`.
 3. Split `digit_sum` into the new `carry` (the tens) and `digit` (the ones).
 4. Append `digit` after `tail`, step on, and finally return `dummy.next`.
 

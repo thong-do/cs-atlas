@@ -1,0 +1,109 @@
+---
+problem: binary-tree-right-side-view
+hook: "From the right, you see each row's last person in line."
+entry: rightSideView
+harness: function
+args: [treenode]
+cases:
+  - args: [[1, 2, 3, 4]]
+    expect: [1, 3, 4]
+  - args: [[]]
+    expect: []
+  - args: [[1]]
+    expect: [1]
+  - args: [[1, 2]]
+    expect: [1, 2]
+  - args: [[1, null, 3]]
+    expect: [1, 3]
+  - args: [[0, -3, 9, -10, null, 5]]
+    expect: [0, 9, 5]
+# No large: the Brute force's extra cost grows with the height, and the checker runs with Python's default
+# recursion limit, so a tree tall enough to separate the approaches would overflow the Brute force first.
+---
+
+## Intuition
+
+Picture the tree as rows of people standing in a hall, one row per level, and you look at them from the right-hand wall. In each row you see only the person nearest to you, the last one in that row, and everyone further left is hidden behind them. A short row still counts: if its only person stands far to the left, you see them, because nobody stands in front. So the answer is the last person of every row, from the top row down.
+
+## Brute force
+
+For each depth 0, 1, 2, … walk down from the root, trying right children before left, and take the first node found at that depth.
+
+1. `rightmost(node, depth)` searches `depth` steps down, right side first, and returns the first node it reaches.
+2. For `depth` = 0, 1, 2, …, add the value of `rightmost(root, depth)` to `view`.
+3. Stop at the first depth where no node is found.
+
+```python
+class Solution:
+    def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+        def rightmost(node: Optional[TreeNode], depth: int) -> Optional[TreeNode]:
+            if node is None:
+                return None
+            if depth == 0:
+                return node
+            found = rightmost(node.right, depth - 1)
+            if found is None:                   # nothing that deep on the right: try the left
+                found = rightmost(node.left, depth - 1)
+            return found
+
+        view = []
+        depth = 0
+        while True:
+            node = rightmost(root, depth)
+            if node is None:
+                return view
+            view.append(node.val)
+            depth += 1
+```
+
+Trace for the tree `[1, 2, 3, 4]`: 1 at the top, 2 and 3 below it, and 4 under 2, so 4 is visible from the right.
+
+| depth | nodes visited | found |
+|---|---|---|
+| 0 | 1 | 1 |
+| 1 | 1, 3 | 3 |
+| 2 | 1, 3, 2, 4 | 4 |
+| 3 | 1, 3, 2, 4 | none, stop |
+
+**Complexity:** O(n · h) time for n nodes and height h: each depth's search can pass again through everything above it, O(n²) for a chain. O(h) stack space, plus the output.
+
+**What's wasted:** each search starts over at the root, so node 1 is visited four times and node 3 three times. Going through the tree one level at a time visits every node once and meets each level's last node naturally.
+
+## Optimal
+
+Go through the tree level by level with a queue, and record the last node taken out in each round (breadth-first search by level).
+
+1. If the tree is empty, return `[]`; otherwise put `root` in `queue`.
+2. At the start of each round, `size` is the number of nodes on this level.
+3. Pop `size` nodes, appending each one's children to `queue`.
+4. When `i` reaches `size - 1`, the node is the last on its level: add its value to `view`.
+
+```python
+class Solution:
+    def rightSideView(self, root: Optional[TreeNode]) -> List[int]:
+        if root is None:
+            return []
+        view = []
+        queue = deque([root])
+        while queue:
+            size = len(queue)
+            for i in range(size):
+                node = queue.popleft()
+                if i == size - 1:               # the last node of this level is the visible one
+                    view.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+        return view
+```
+
+Trace for the tree `[1, 2, 3, 4]`:
+
+| queue at start of round | size | last node | view afterwards |
+|---|---|---|---|
+| `[1]` | 1 | 1 | `[1]` |
+| `[2, 3]` | 2 | 3 | `[1, 3]` |
+| `[4]` | 1 | 4 | `[1, 3, 4]` |
+
+**Complexity:** O(n) time: each node enters and leaves the queue once. O(w) extra space for the queue, where w is the most nodes on one level, plus the output.

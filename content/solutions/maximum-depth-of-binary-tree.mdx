@@ -1,0 +1,96 @@
+---
+problem: maximum-depth-of-binary-tree
+hook: "Ask both children how deep they go; add one for yourself."
+entry: maxDepth
+harness: function
+args: [treenode]
+cases:
+  - args: [[1, 2, 3, null, null, 4, 5]]
+    expect: 3
+  - args: [[]]
+    expect: 0
+  - args: [[1]]
+    expect: 1
+  - args: [[1, null, 2]]
+    expect: 2
+  - args: [[1, 2, 3, 4, null, null, 5, 6]]
+    expect: 4
+  - args: [[-5, -5, -5]]
+    expect: 2
+# No large: the approaches differ only by a factor of the height h, and the checker builds trees with Python's
+# default recursion limit, so a tree deep enough to separate them would overflow every recursive approach.
+---
+
+## Intuition
+
+Picture a company org chart where the boss wants to know how many management levels there are. Instead of tracing every chain of command herself, she asks each of her direct reports, "how many levels are there from you down?" Each of them asks their own reports the same thing, and someone with no reports simply answers 1. Each person takes the bigger of the answers they get back, adds one for their own level, and passes it up.
+
+## Brute force
+
+Write out every route from the root down to a leaf as a list of values, then return the length of the longest route.
+
+1. Walk down from the root, extending a copy of the current `path` with each node's value.
+2. At a leaf, save the finished `path` in `paths`.
+3. Return the length of the longest list in `paths`, or 0 for an empty tree.
+
+```python
+class Solution:
+    def maxDepth(self, root: Optional[TreeNode]) -> int:
+        paths = []
+
+        def walk(node: Optional[TreeNode], path: List[int]) -> None:
+            if node is None:
+                return
+            path = path + [node.val]    # a fresh copy for this route
+            if node.left is None and node.right is None:
+                paths.append(path)
+            walk(node.left, path)
+            walk(node.right, path)
+
+        walk(root, [])
+        return max((len(p) for p in paths), default=0)
+```
+
+Trace for the tree `[1, 2, 3, null, null, 4, 5]`: 1 at the top, 2 and 3 below it, and 4 and 5 under 3.
+
+| leaf | path saved | length |
+|---|---|---|
+| 2 | `[1, 2]` | 2 |
+| 4 | `[1, 3, 4]` | 3 |
+| 5 | `[1, 3, 5]` | 3 |
+
+The longest saved route has 3 nodes.
+
+**Complexity:** O(n · h) time for n nodes and height h: every node copies the route above it, up to h values. O(n · h) space in the worst case for the saved routes, plus O(h) for the call stack.
+
+**What's wasted:** the routes `[1, 3, 4]` and `[1, 3, 5]` both copy the shared start `1, 3`, and every route is stored in full only so its length can be read. A node doesn't need the routes below it, only how deep the deeper of its two subtrees goes.
+
+## Optimal
+
+A node's depth is one more than the larger depth of its two subtrees, and an empty tree has depth 0 (bottom-up recursion).
+
+1. If `root` is `None`, return 0.
+2. Get the depth of the left subtree, `left`, and of the right subtree, `right`.
+3. Return `1 + max(left, right)`.
+
+```python
+class Solution:
+    def maxDepth(self, root: Optional[TreeNode]) -> int:
+        if root is None:
+            return 0
+        left = self.maxDepth(root.left)
+        right = self.maxDepth(root.right)
+        return 1 + max(left, right)
+```
+
+Trace for the tree `[1, 2, 3, null, null, 4, 5]`, one row per node in the order the calls return:
+
+| root | left | right | returns |
+|---|---|---|---|
+| 2 | 0 | 0 | 1 |
+| 4 | 0 | 0 | 1 |
+| 5 | 0 | 0 | 1 |
+| 3 | 1 | 1 | 2 |
+| 1 | 1 | 2 | 3 |
+
+**Complexity:** O(n) time, one call per node plus one per empty child. O(h) stack space for height h: O(log n) for a balanced tree, O(n) for a chain.

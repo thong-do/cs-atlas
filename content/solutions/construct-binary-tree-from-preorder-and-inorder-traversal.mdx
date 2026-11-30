@@ -1,0 +1,106 @@
+---
+problem: construct-binary-tree-from-preorder-and-inorder-traversal
+hook: "Roll call names the boss; the seating chart splits the teams."
+entry: buildTree
+harness: function
+returns: treenode
+cases:
+  - args: [[1, 2, 4, 3, 5], [4, 2, 1, 5, 3]]
+    expect: [1, 2, 3, 4, null, 5]
+  - args: [[1], [1]]
+    expect: [1]
+  - args: [[1, 2], [2, 1]]
+    expect: [1, 2]
+  - args: [[1, 2], [1, 2]]
+    expect: [1, null, 2]
+  - args: [[-1, -2, -4, -3], [-2, -4, -1, -3]]
+    expect: [-1, -2, -3, null, -4]
+  - args: [[5, 4, 3, 2, 8, 9], [2, 3, 4, 5, 8, 9]]
+    expect: [5, 4, 8, 3, null, null, 9, 2]
+# No large: the output is a tree, so an expect of LeetCode's maximum size (3,000 nodes) won't fit in the frontmatter.
+---
+
+## Intuition
+
+Think of a company where each manager has at most two teams, a left one and a right one. The first list is a roll call in which every manager is called before anyone in their teams, so the first name called is the top boss. The second list is a seating chart in which every manager sits between their left team and their right team. Find the boss's seat in the seating chart: everyone sitting to the left is the left team, and everyone to the right is the right team. The roll call then goes on with the left team's own manager, so you repeat the same step inside each team.
+
+## Brute force
+
+Take the first value of `preorder` as the root, find it in `inorder` to see how many values go left, and build both sides recursively from slices of the two lists.
+
+1. If `preorder` is empty, return `None`.
+2. Make `root` from `preorder[0]` and find its index `mid` in `inorder`: `mid` values go left.
+3. Build the left subtree from the next `mid` values of `preorder` and the first `mid` of `inorder`.
+4. Build the right subtree from what is left of both lists.
+
+```python
+class Solution:
+    def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+        if not preorder:
+            return None
+        root = TreeNode(preorder[0])
+        mid = inorder.index(preorder[0])       # this many values are in the left subtree
+        root.left = self.buildTree(preorder[1:mid + 1], inorder[:mid])
+        root.right = self.buildTree(preorder[mid + 1:], inorder[mid + 1:])
+        return root
+```
+
+Trace for `preorder = [1, 2, 4, 3, 5]`, `inorder = [4, 2, 1, 5, 3]`, one row per call that makes a node:
+
+| preorder | inorder | root | mid |
+|---|---|---|---|
+| `1 2 4 3 5` | `4 2 1 5 3` | 1 | 2 |
+| `2 4` | `4 2` | 2 | 1 |
+| `4` | `4` | 4 | 0 |
+| `3 5` | `5 3` | 3 | 1 |
+| `5` | `5` | 5 | 0 |
+
+The tree reads `[1, 2, 3, 4, null, 5]`: 1 at the top, 2 and 3 below it, 4 under 2 on the left, and 5 under 3 on the left.
+
+**Complexity:** O(n · h) time for n nodes and height h: each call scans and copies lists as long as its subtree, and every node lies in the subtrees of its h ancestors. That is O(n²) for a chain. The slices held by waiting calls take up to O(n²) extra space for a chain, plus O(h) stack.
+
+**What's wasted:** every call searches `inorder` from the start for one value, and copies both lists just to pass a shorter range down. A dictionary from value to index finds each root's seat in one step, and passing index bounds instead of slices copies nothing.
+
+## Optimal
+
+Build a value-to-index map of `inorder` once, then recurse on index ranges of `inorder`, taking each root in turn from the front of `preorder` (recursion with a hash map).
+
+1. Map every value to its index in `inorder`, giving `where`.
+2. `build(lo, hi)` makes the subtree whose values fill `inorder[lo..hi]`, and returns `None` if the range is empty.
+3. Its root is the next unused value of `preorder`, at `next_root`; its seat is `mid = where[val]`.
+4. Build the left subtree from `lo` to `mid - 1` first, then the right from `mid + 1` to `hi`.
+
+```python
+class Solution:
+    def buildTree(self, preorder: List[int], inorder: List[int]) -> Optional[TreeNode]:
+        where = {v: i for i, v in enumerate(inorder)}
+        next_root = 0                           # preorder position of the next root to place
+
+        def build(lo: int, hi: int) -> Optional[TreeNode]:
+            nonlocal next_root
+            if lo > hi:
+                return None
+            val = preorder[next_root]
+            next_root += 1
+            root = TreeNode(val)
+            mid = where[val]
+            root.left = build(lo, mid - 1)      # left first: preorder lists the left subtree next
+            root.right = build(mid + 1, hi)
+            return root
+
+        return build(0, len(inorder) - 1)
+```
+
+Trace for `preorder = [1, 2, 4, 3, 5]`, `inorder = [4, 2, 1, 5, 3]`, one row per call that makes a node:
+
+| lo | hi | val | mid |
+|---|---|---|---|
+| 0 | 4 | 1 | 2 |
+| 0 | 1 | 2 | 1 |
+| 0 | 0 | 4 | 0 |
+| 3 | 4 | 3 | 4 |
+| 3 | 3 | 5 | 3 |
+
+The same tree as before, but no list is searched or copied after `where` is built.
+
+**Complexity:** O(n) time: building `where` is one pass, and each node is made by one call with a dictionary lookup. O(n) extra space for `where`, plus O(h) stack.

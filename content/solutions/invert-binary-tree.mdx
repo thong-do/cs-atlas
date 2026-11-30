@@ -1,0 +1,90 @@
+---
+problem: invert-binary-tree
+hook: "Swap your own two children, then let each child do the same."
+entry: invertTree
+harness: function
+args: [treenode]
+returns: treenode
+cases:
+  - args: [[4, 2, 7, 1, 3]]
+    expect: [4, 7, 2, null, null, 3, 1]
+  - args: [[]]
+    expect: []
+  - args: [[1]]
+    expect: [1]
+  - args: [[1, 2]]
+    expect: [1, null, 2]
+  - args: [[4, 2, 7, 1, 3, 6, 9]]
+    expect: [4, 7, 2, 9, 6, 3, 1]
+  - args: [[5, 5, 5, null, 6]]
+    expect: [5, 5, 5, null, null, 6]
+# No large: both approaches are O(n) time.
+---
+
+## Intuition
+
+Hold a hanging mobile up to a mirror. In the reflection, everything that hung on the left now hangs on the right, and that is true at every level, not just the top bar: each small bar's two ends have traded places too. So you can mirror the whole mobile one bar at a time. At each bar, swap what hangs from its two ends, and then do the same at each bar below it.
+
+## Brute force
+
+Build a new mirrored tree: each new node gets the mirrored right subtree as its left child and the mirrored left subtree as its right child.
+
+1. An empty tree mirrors to an empty tree: return `None`.
+2. Mirror `root.right` and `root.left` with recursive calls.
+3. Return a new `TreeNode` with `root.val`, the mirrored right on its left, and the mirrored left on its right.
+
+```python
+class Solution:
+    def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+        if root is None:
+            return None
+        return TreeNode(root.val, self.invertTree(root.right), self.invertTree(root.left))
+```
+
+Trace for the tree `[4, 2, 7, 1, 3]`: 4 at the top, 2 and 7 below it, and 1 and 3 under 2. One row per new node, in the order they are made:
+
+| new node | its left | its right |
+|---|---|---|
+| 7 | none | none |
+| 3 | none | none |
+| 1 | none | none |
+| 2 | 3 | 1 |
+| 4 | 7 | 2 |
+
+The new tree reads `[4, 7, 2, null, null, 3, 1]`.
+
+**Complexity:** O(n) time, one new node per node. O(n) extra space for the copy, plus O(h) for the call stack, where h is the height.
+
+**What's wasted:** n new nodes are made only to hold the same values as the old ones in mirrored positions. The old nodes can be reused: each one just has to swap its own `left` and `right`.
+
+## Optimal
+
+Mirror both subtrees, then swap them in place, so each node's children trade sides without any new nodes (bottom-up recursion).
+
+1. If `root` is `None`, return `None`.
+2. Mirror `root.right` and `root.left` with recursive calls.
+3. Make the mirrored right subtree `root.left` and the mirrored left subtree `root.right`.
+4. Return `root`.
+
+```python
+class Solution:
+    def invertTree(self, root: Optional[TreeNode]) -> Optional[TreeNode]:
+        if root is None:
+            return None
+        root.left, root.right = self.invertTree(root.right), self.invertTree(root.left)
+        return root
+```
+
+Trace for the tree `[4, 2, 7, 1, 3]`, one row per node in the order the calls return:
+
+| root | root.left afterwards | root.right afterwards |
+|---|---|---|
+| 7 | none | none |
+| 3 | none | none |
+| 1 | none | none |
+| 2 | 3 | 1 |
+| 4 | 7 | 2 |
+
+The same nodes now read `[4, 7, 2, null, null, 3, 1]`.
+
+**Complexity:** O(n) time, one call per node plus one per empty child. O(h) stack space for height h, and no other extra space.

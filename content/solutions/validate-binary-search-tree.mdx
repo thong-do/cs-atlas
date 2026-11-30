@@ -1,0 +1,110 @@
+---
+problem: validate-binary-search-tree
+hook: "Each turn on the way down narrows the fence; stay inside."
+entry: isValidBST
+harness: function
+args: [treenode]
+cases:
+  - args: [[5, 3, 8, 1, 6]]
+    expect: false
+  - args: [[5, 3, 8, 1, 4]]
+    expect: true
+  - args: [[1]]
+    expect: true
+  - args: [[1, 1]]
+    expect: false
+  - args: [[10, 5, 15, null, null, 6, 20]]
+    expect: false
+  - args: [[-2147483648, null, 2147483647]]
+    expect: true
+  - args: [[3, 1, 5, 0, 2, 4, 6]]
+    expect: true
+# No large: the approaches differ by a factor of the height h, and the checker runs with Python's default
+# recursion limit, so a tree deep enough to separate them would overflow both.
+---
+
+## Intuition
+
+Think of a game of "higher or lower" played on the way down the tree. At the root anything goes. Each step left is a hint "smaller than this node", and each step right is a hint "bigger than this node". A node deep in the tree must agree with every hint given on the route to it, not just its parent's. In practice only the tightest hint on each side matters, so you carry down a fence, a lowest and a highest allowed value, and squeeze it at every step.
+
+## Brute force
+
+At every node, check that the largest value in its left subtree is smaller than it and the smallest value in its right subtree is bigger, then check both children the same way.
+
+1. `largest(node)` scans a subtree for its biggest value, and `smallest(node)` for its smallest.
+2. At each node, fail if `largest(node.left)` isn't below `node.val`, or `smallest(node.right)` isn't above it.
+3. Otherwise check `node.left` and `node.right` the same way.
+
+```python
+class Solution:
+    def isValidBST(self, root: Optional[TreeNode]) -> bool:
+        def largest(node: Optional[TreeNode]) -> float:
+            if node is None:
+                return float("-inf")
+            return max(node.val, largest(node.left), largest(node.right))
+
+        def smallest(node: Optional[TreeNode]) -> float:
+            if node is None:
+                return float("inf")
+            return min(node.val, smallest(node.left), smallest(node.right))
+
+        def valid(node: Optional[TreeNode]) -> bool:
+            if node is None:
+                return True
+            if largest(node.left) >= node.val or smallest(node.right) <= node.val:
+                return False
+            return valid(node.left) and valid(node.right)
+
+        return valid(root)
+```
+
+Trace for the tree `[5, 3, 8, 1, 4]`: 5 at the top, 3 and 8 below it, and 1 and 4 under 3.
+
+| node | largest left | smallest right | ok? |
+|---|---|---|---|
+| 5 | 4 | 8 | yes |
+| 3 | 1 | 4 | yes |
+| 1 | -inf | inf | yes |
+| 4 | -inf | inf | yes |
+| 8 | -inf | inf | yes |
+
+Every node passes, so the answer is `True`. Put a 6 where the 4 is and node 3 still looks fine next to its parent, but at node 5 `largest left` is 6, so the answer is `False`.
+
+**Complexity:** O(n · h) time for n nodes and height h: each node is scanned again by `largest` or `smallest` for every one of its ancestors, O(n²) for a chain. O(h) stack space.
+
+**What's wasted:** the subtree under 3 is scanned in full while checking 5, and then scanned again while checking 3 itself. Instead of each node looking down at its whole subtree, each node can be told once, from above, which range it has to fall in.
+
+## Optimal
+
+Pass each node the range `(low, high)` that its ancestors allow; going left lowers `high` to the node's value, going right raises `low` (top-down recursion with bounds).
+
+1. Start at the root with `low` = −∞ and `high` = +∞.
+2. If a node's value isn't strictly between `low` and `high`, return `False`.
+3. Check the left child with `high` set to `node.val`, and the right child with `low` set to `node.val`.
+4. An empty subtree is valid.
+
+```python
+class Solution:
+    def isValidBST(self, root: Optional[TreeNode]) -> bool:
+        def valid(node: Optional[TreeNode], low: float, high: float) -> bool:
+            if node is None:
+                return True
+            if not (low < node.val < high):
+                return False
+            return valid(node.left, low, node.val) and valid(node.right, node.val, high)
+
+        return valid(root, float("-inf"), float("inf"))
+```
+
+Trace for the tree `[5, 3, 8, 1, 6]`, where 6 sits right of 3:
+
+| node | low | high | inside? |
+|---|---|---|---|
+| 5 | -inf | inf | yes |
+| 3 | -inf | 5 | yes |
+| 1 | -inf | 3 | yes |
+| 6 | 3 | 5 | no, return `False` |
+
+The 6 is bigger than its parent 3, so a parent-only check would accept it. But it lies in 5's left subtree, so its fence is 3 to 5, and it falls outside. The check stops there, without visiting 8.
+
+**Complexity:** O(n) time, at most one call per node plus one per empty child. O(h) stack space for height h.

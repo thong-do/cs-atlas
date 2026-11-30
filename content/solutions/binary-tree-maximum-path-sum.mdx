@@ -1,0 +1,110 @@
+---
+problem: binary-tree-maximum-path-sum
+hook: "Pass up one arm; score the bend with both arms here."
+entry: maxPathSum
+harness: function
+args: [treenode]
+cases:
+  - args: [[2, -1, 3, 4, -5]]
+    expect: 8
+  - args: [[-3]]
+    expect: -3
+  - args: [[1, 2, 3]]
+    expect: 6
+  - args: [[-8, 6, 10, null, null, 3, 5]]
+    expect: 18
+  - args: [[-1, -2, -3]]
+    expect: -1
+  - args: [[7, -9, -9, null, null, -3, 6]]
+    expect: 7
+  - args: [[0]]
+    expect: 0
+# No large: the approaches differ by a factor of the height h, and the checker runs with Python's default
+# recursion limit, so a tree deep enough to separate them would overflow both.
+---
+
+## Intuition
+
+Picture the tree as towns joined by roads, where each town pays you or charges you its value. You want the most profitable route that never visits a town twice. Every route has one highest town where it bends, coming up one side and going down the other, or stopping there. So each town asks both neighbours below, "what's the most you can add if a route comes down into you?" and treats any loss as 0, because the route can just skip that side. It scores the route bending at itself with both answers, but reports only the better single side to the town above, since a route passing through can't use both.
+
+## Brute force
+
+For every node, compute from scratch the best downward gain on each side, score the path that bends at that node, and keep the largest score in the tree.
+
+1. `gain(node)` is the best sum of a path that starts at `node` and goes straight down, and 0 for `None`.
+2. At each node, `bend` is `node.val` plus each child's `gain`, counting a negative gain as 0.
+3. Return the largest of `bend` and the best results in the left and right subtrees.
+
+```python
+class Solution:
+    def maxPathSum(self, root: Optional[TreeNode]) -> int:
+        def gain(node: Optional[TreeNode]) -> int:
+            if node is None:
+                return 0
+            return node.val + max(0, gain(node.left), gain(node.right))
+
+        def best(node: Optional[TreeNode]) -> float:
+            if node is None:
+                return float("-inf")            # no path in an empty tree
+            bend = node.val + max(0, gain(node.left)) + max(0, gain(node.right))
+            return max(bend, best(node.left), best(node.right))
+
+        return best(root)
+```
+
+Trace for the tree `[2, -1, 3, 4, -5]`: 2 at the top, -1 and 3 below it, and 4 and -5 under -1. One row per node, in the order `best` returns:
+
+| node | bend | returns |
+|---|---|---|
+| 4 | 4 | 4 |
+| -5 | -5 | -5 |
+| -1 | 3 | 4 |
+| 3 | 3 | 3 |
+| 2 | 8 | 8 |
+
+The best path is 4 → -1 → 2 → 3, worth 8: the -1 is worth crossing to reach the 4. Even on five nodes, `gain` is called 22 times.
+
+**Complexity:** O(n · h) time for n nodes and height h, because the gains below a node are recomputed for each of its ancestors: O(n²) for a chain. O(h) stack space.
+
+**What's wasted:** the gain of the subtree under -1 is computed while scoring node 2, and again while scoring node -1 itself. One bottom-up pass can return each node's gain to its parent and score that node's bend at the same moment.
+
+## Optimal
+
+Let one recursive function return each node's best downward gain to its parent, and, with both children's gains in hand, update `best` with the path that bends at that node (bottom-up recursion with a global best).
+
+1. Start `best` at −∞, so that a tree of all negative values still gets an answer.
+2. `gain(node)` returns 0 for `None`; otherwise it gets `left` and `right`, each child's gain with losses counted as 0.
+3. Update `best` with `node.val + left + right`, the path bending here.
+4. Return `node.val + max(left, right)`, the better single side, to the parent.
+
+```python
+class Solution:
+    def maxPathSum(self, root: Optional[TreeNode]) -> int:
+        best = float("-inf")
+
+        def gain(node: Optional[TreeNode]) -> int:
+            nonlocal best
+            if node is None:
+                return 0
+            left = max(0, gain(node.left))      # a losing side is simply left out
+            right = max(0, gain(node.right))
+            best = max(best, node.val + left + right)
+            return node.val + max(left, right)  # a path through the parent can use one side only
+
+        gain(root)
+        return best
+```
+
+Trace for the tree `[2, -1, 3, 4, -5]`, one row per node in the order `gain` returns:
+
+| node | left | right | best | returns |
+|---|---|---|---|---|
+| 4 | 0 | 0 | 4 | 4 |
+| -5 | 0 | 0 | 4 | -5 |
+| -1 | 4 | 0 | 4 | 3 |
+| 3 | 0 | 0 | 4 | 3 |
+| 2 | 3 | 3 | 8 | 5 |
+
+Node -5 returns -5 to its parent, and the parent counts it as 0. `best` ends at 8, although `gain(root)` itself returns 5: that 5 is a one-sided path, while the answer bends at the root.
+
+**Complexity:** O(n) time, one call per node plus one per empty child. O(h) stack space for height h.

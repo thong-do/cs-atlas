@@ -1,0 +1,95 @@
+---
+problem: last-stone-weight
+hook: "Two heaviest off the top, smash, drop the leftover back in."
+entry: lastStoneWeight
+harness: function
+# No large: LeetCode allows at most 30 stones, so even the Brute force's 30 sorts of 30 stones take microseconds;
+# no legal input separates it from the heap.
+cases:
+  - args: [[6, 2, 6, 3]]
+    expect: 1
+  - args: [[5]]
+    expect: 5
+  - args: [[4, 4]]
+    expect: 0
+  - args: [[10, 4, 2, 10]]
+    expect: 2
+  - args: [[9, 3, 3, 2, 1]]
+    expect: 0
+  - args: [[1, 1, 1]]
+    expect: 1
+  - args: [[2, 4]]
+    expect: 2
+---
+
+## Intuition
+
+Imagine a pile of stones where each round you pick up the two heaviest and smash them together. If they weigh the same, both crumble; otherwise the lighter one is destroyed and the heavier one shrinks by that much and goes back on the pile. The only thing you ever need is "which two are heaviest right now?", while the pile keeps changing. A max-heap keeps the heaviest on top, so each round costs only a couple of quick heap steps.
+
+## Brute force
+
+Each round, sort the stones, take the two heaviest from the end, and put back the difference if it isn't zero.
+
+1. Copy the stones into `s`.
+2. While `s` holds two or more stones, sort it and pop the heaviest `y`, then the next `x`.
+3. If `y != x`, append `y - x` to `s`.
+4. Return the last stone, or 0 if none are left.
+
+```python
+class Solution:
+    def lastStoneWeight(self, stones: List[int]) -> int:
+        s = list(stones)
+        while len(s) > 1:
+            s.sort()
+            y = s.pop()               # heaviest
+            x = s.pop()               # second heaviest
+            if y != x:
+                s.append(y - x)
+        return s[0] if s else 0
+```
+
+Trace for `stones = [6, 2, 6, 3]`:
+
+| round | y | x | s afterwards |
+|---|---|---|---|
+| 1 | 6 | 6 | `[2, 3]` |
+| 2 | 3 | 2 | `[1]` |
+
+One stone is left, so the answer is 1.
+
+**Complexity:** O(n² log n) time for n stones: each round removes at least one stone, so there are at most n − 1 rounds, each with a sort. O(n) extra space for the copy.
+
+**What's wasted:** every round re-sorts the whole pile, though only one stone changed and the rest are still in order. All the round needs is the two largest, which a heap hands over without ordering everything else.
+
+## Optimal
+
+Keep the stones in a max-heap (Python's min-heap on negated weights), and smash the top two until at most one is left.
+
+1. Build `heap` from the negated weights.
+2. While `heap` holds two or more stones, pop the heaviest `y`, then `x`.
+3. If `y != x`, push the leftover `y - x` back on (negated).
+4. Return the last stone, or 0 if none are left.
+
+```python
+class Solution:
+    def lastStoneWeight(self, stones: List[int]) -> int:
+        heap = [-w for w in stones]   # negate, so the min-heap gives the heaviest first
+        heapify(heap)
+        while len(heap) > 1:
+            y = -heappop(heap)
+            x = -heappop(heap)
+            if y != x:
+                heappush(heap, -(y - x))
+        return -heap[0] if heap else 0
+```
+
+Trace for `stones = [6, 2, 6, 3]`, so `heap` starts as `[-6, -3, -6, -2]`:
+
+| round | y | x | heap afterwards |
+|---|---|---|---|
+| 1 | 6 | 6 | `[-3, -2]` |
+| 2 | 3 | 2 | `[-1]` |
+
+The answer is `-heap[0]`, which is 1.
+
+**Complexity:** O(n log n) time: building the heap is O(n), and each of at most n − 1 rounds does up to three heap operations of O(log n). O(n) extra space for `heap`.

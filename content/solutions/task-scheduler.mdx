@@ -1,0 +1,119 @@
+---
+problem: task-scheduler
+hook: "Run the biggest pile that's cool; skip idle stretches in one jump."
+entry: leastInterval
+harness: function
+# No large: the longest legal schedule, 10,000 copies of one task with n = 100, is 1,009,900 units, and the Brute
+# force walks it with its 26-letter scan in about 0.3 s. Spreading the tasks over more letters only shortens the
+# schedule, so no legal input separates it from the heap.
+cases:
+  - args: [["A", "A", "A", "B"], 2]
+    expect: 7
+  - args: [["A", "B", "C"], 0]
+    expect: 3
+  - args: [["A"], 5]
+    expect: 1
+  - args: [["A", "A", "B", "B"], 1]
+    expect: 4
+  - args: [["A", "A", "A", "B", "B", "B"], 2]
+    expect: 8
+  - args: [["A", "A", "A", "A", "B", "C", "D", "E", "F", "G"], 2]
+    expect: 10
+  - args: [["A", "B", "C", "D", "A", "B"], 3]
+    expect: 6
+  - args: [["A", "A", "B"], 3]
+    expect: 5
+---
+
+## Intuition
+
+Imagine a cook with piles of order tickets, one pile per dish, where the same dish can't be cooked again until n other time slots have passed. Each slot, the sensible choice is to cook from the biggest pile that is allowed right now, because the biggest pile is the one most likely to leave you waiting at the end. Each dish you cook then goes on a cooling rack with a note of when it is allowed again. If every remaining pile is cooling, the cook has to wait, and rather than watch the clock tick, they jump straight to the moment the first one is allowed.
+
+## Brute force
+
+Simulate the schedule one time unit at a time, each unit running the ready task with the most copies left, or idling.
+
+1. Count copies per letter in `left`, and keep `ready`, the earliest time each letter may run.
+2. At each `time`, scan the 26 letters for the ready one with the most copies left, `pick`.
+3. If there is one, run it: take a copy off and set its `ready` to `time + n + 1`.
+4. Move `time` on by one, busy or idle, until no copies remain.
+
+```python
+class Solution:
+    def leastInterval(self, tasks: List[str], n: int) -> int:
+        left = [0] * 26               # copies still to run, per letter
+        ready = [0] * 26              # earliest time each letter may run again
+        for t in tasks:
+            left[ord(t) - ord("A")] += 1
+        time, remaining = 0, len(tasks)
+        while remaining:
+            pick = -1
+            for i in range(26):
+                if left[i] and ready[i] <= time and (pick == -1 or left[i] > left[pick]):
+                    pick = i
+            if pick != -1:
+                left[pick] -= 1
+                ready[pick] = time + n + 1
+                remaining -= 1
+            time += 1                 # one unit passes, busy or idle
+        return time
+```
+
+Trace for `tasks = ["A", "A", "A", "B"]`, `n = 2`:
+
+| time | pick | left (A, B) afterwards | ready (A, B) afterwards |
+|---|---|---|---|
+| 0 | A | 2, 1 | 3, 0 |
+| 1 | B | 2, 0 | 3, 4 |
+| 2 | idle | 2, 0 | 3, 4 |
+| 3 | A | 1, 0 | 6, 4 |
+| 4 | idle | 1, 0 | 6, 4 |
+| 5 | idle | 1, 0 | 6, 4 |
+| 6 | A | 0, 0 | 9, 4 |
+
+The loop ends with `time = 7`.
+
+**Complexity:** O(26 · L) time, where L is the length of the schedule, up to T · (n + 1) for T tasks: every unit, idle or not, scans all 26 letters. O(1) extra space.
+
+**What's wasted:** the clock is walked one unit at a time through every idle stretch, scanning all 26 letters at each unit even when nothing can run. A max-heap hands over the biggest ready pile at once, and a queue of cooling piles says exactly when the next one is ready, so the idle units can be skipped in one jump.
+
+## Optimal
+
+Keep the ready piles in a max-heap and the cooling ones in a queue; run the top pile each step, and jump the clock when nothing is ready.
+
+1. Put each letter's count in a max-heap, `heap` (negated), and start an empty queue, `cooling`.
+2. If `heap` is empty, jump `time` to when the front of `cooling` is ready.
+3. Move every pile in `cooling` that is ready by `time` back onto `heap`.
+4. Run one copy from the top pile, advance `time`, and queue the rest as `(time + n, left)`.
+
+```python
+class Solution:
+    def leastInterval(self, tasks: List[str], n: int) -> int:
+        heap = [-c for c in Counter(tasks).values()]   # max-heap of copies left per letter
+        heapify(heap)
+        cooling = deque()             # (time it is ready again, copies left), in ready order
+        time = 0
+        while heap or cooling:
+            if not heap:
+                time = cooling[0][0]  # nothing can run: skip the idle units at once
+            while cooling and cooling[0][0] <= time:
+                heappush(heap, -cooling.popleft()[1])
+            left = -heappop(heap) - 1
+            time += 1
+            if left:
+                cooling.append((time + n, left))
+        return time
+```
+
+Trace for `tasks = ["A", "A", "A", "B"]`, `n = 2`, so `heap` starts with the counts 3 and 1:
+
+| runs at time | left | time afterwards | cooling afterwards |
+|---|---|---|---|
+| 0 | 2 | 1 | `[(3, 2)]` |
+| 1 | 0 | 2 | `[(3, 2)]` |
+| 3, jumped from 2 | 1 | 4 | `[(6, 1)]` |
+| 6, jumped from 4 | 0 | 7 | `[]` |
+
+The two jumps cover the three idle units that the Brute force walked one by one. The answer is 7.
+
+**Complexity:** O(T log k) time for T tasks over k distinct letters, so O(T) with at most 26 letters: each copy is popped once, each pile enters `cooling` at most once per copy run, and each jump is O(1). O(k) extra space for `heap` and `cooling`.

@@ -1,0 +1,96 @@
+---
+problem: kth-largest-element-in-a-stream
+hook: "A k-seat bench: the weakest sitter is the kth largest."
+entry: KthLargest
+harness: class
+cases:
+  - ops: [KthLargest, add, add, add]
+    args: [[2, [5, 1]], [3], [6], [2]]
+    expect: [null, 3, 5, 5]
+  - ops: [KthLargest, add, add, add]
+    args: [[1, []], [-3], [-5], [10]]
+    expect: [null, -3, -3, 10]
+  - ops: [KthLargest, add, add]
+    args: [[3, [4, 4, 4]], [4], [2]]
+    expect: [null, 4, 4]
+  - ops: [KthLargest, add, add, add]
+    args: [[3, [7, 1]], [3], [9], [2]]
+    expect: [null, 1, 3, 3]
+  - ops: [KthLargest, add, add]
+    args: [[2, [-1, -2, -3]], [-4], [0]]
+    expect: [null, -2, -1]
+---
+
+## Intuition
+
+Picture a bench with k seats for the k biggest numbers seen so far. When a new number arrives, it takes a seat; if that leaves k + 1 people on the bench, the smallest one has to stand up. Nobody who stood up can ever be among the top k again, because every later arrival only raises the bar. The smallest person still sitting is then exactly the kth largest. All you need is a quick way to find the smallest sitter, which is what a min-heap gives you.
+
+## Brute force
+
+Keep every number in one sorted list, insert each new value in its place, and read the kth from the end.
+
+1. Sort the starting numbers into `nums`.
+2. `add` inserts `val` into `nums` at its sorted position.
+3. Return `nums[-k]`, the kth largest.
+
+```python
+class KthLargest:
+    def __init__(self, k: int, nums: List[int]):
+        self.k = k
+        self.nums = sorted(nums)
+
+    def add(self, val: int) -> int:
+        insort(self.nums, val)        # binary search for the spot, then shift the rest right
+        return self.nums[-self.k]
+```
+
+Trace for `k = 2`, `nums = [5, 1]`, then add 3, 6, 2:
+
+| op | nums afterwards | returns |
+|---|---|---|
+| start | `[1, 5]` | |
+| add 3 | `[1, 3, 5]` | 3 |
+| add 6 | `[1, 3, 5, 6]` | 5 |
+| add 2 | `[1, 2, 3, 5, 6]` | 5 |
+
+**Complexity:** O(n log n) time to build, and O(n) time per `add` for n numbers so far: finding the spot is O(log n), but inserting shifts up to n values. O(n) space, since every number is kept.
+
+**What's wasted:** the list keeps every number in order, including all those below the top k, which can never be the answer again. Each `add` pays to shift them along. Only the top k need keeping, and of those, only the smallest needs to be at hand.
+
+## Optimal
+
+Keep only the k largest numbers in a min-heap, so the smallest of them, the kth largest overall, sits on top.
+
+1. Start with an empty min-heap, `heap`, and add the starting numbers one by one.
+2. `add` pushes `val` onto `heap`.
+3. If `heap` now holds more than `k` numbers, pop the smallest.
+4. Return `heap[0]`, the smallest of the k largest.
+
+```python
+class KthLargest:
+    def __init__(self, k: int, nums: List[int]):
+        self.k = k
+        self.heap = []                # the k largest so far; heap[0] is the smallest of them
+        for x in nums:
+            self.add(x)
+
+    def add(self, val: int) -> int:
+        heappush(self.heap, val)
+        if len(self.heap) > self.k:
+            heappop(self.heap)        # it can never be in the top k again
+        return self.heap[0]
+```
+
+Trace for `k = 2`, `nums = [5, 1]`, then add 3, 6, 2:
+
+| op | popped | heap afterwards | returns |
+|---|---|---|---|
+| start, 5 | | `[5]` | |
+| start, 1 | | `[1, 5]` | |
+| add 3 | 1 | `[3, 5]` | 3 |
+| add 6 | 3 | `[5, 6]` | 5 |
+| add 2 | 2 | `[5, 6]` | 5 |
+
+Adding 2 pushes it and pops it straight back off, since it is below everything on the bench.
+
+**Complexity:** O(n log k) time to build from n starting numbers, and O(log k) time per `add`: one push and at most one pop on a heap of at most k + 1 numbers. O(k) space for `heap`.

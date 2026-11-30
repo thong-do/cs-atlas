@@ -62,7 +62,7 @@ Trace for `nums = [1, 2, 3, 4]`, counting the calls that reach the end, `i = 4`:
 | 4 | 2 | 4 |
 | 4 | 3 | 8 |
 
-The answer is 4. There are 31 calls but only 15 different `(i, prev)` pairs, and the gap doubles with each extra number: 20 rising numbers take 2,097,151 calls.
+The answer is 4. There are 31 calls but only 15 different `(i, prev)` pairs, and the call count doubles with each extra number: 20 rising numbers take 2,097,151 calls.
 
 **Complexity:** O(2ⁿ) time, since on a rising input every number is both taken and skipped. O(n) stack space for one frame per index.
 

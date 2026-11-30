@@ -87,7 +87,7 @@ Trace for `n = 5`. The first call dives straight down to `ways(1)`; then each st
 | 4 | 3 | 2 | 5 |
 | 5 | 5 | 3 | 8 |
 
-Each `ways(i - 2)` on the way up was already stored, so it costs a lookup.
+At `i = 2`, `ways(0)` is a fresh base-case call; from `i = 3` on, each `ways(i - 2)` was already stored, so it costs a lookup.
 
 **Complexity:** O(n) time: each of the n + 1 steps is computed once. O(n) space for the cache and for the call stack, which goes n calls deep before the first answer is stored.
 

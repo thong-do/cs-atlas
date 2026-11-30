@@ -82,7 +82,7 @@ Walk from the right end to the left, keeping the counts for the next two positio
 1. Start with `one = 1` (the empty tail) and `two = 0` (nothing beyond it).
 2. At each `i` from the right, `ways` is 0 if `s[i]` is `'0'`.
 3. Otherwise `ways` is `one`, plus `two` if the two digits from `i` make at most 26.
-4. Shift along: `one, two = ways, one`. After the loop, return `one`.
+4. Shift along: `two` takes the old `one`, and `one` takes `ways`. After the loop, return `one`.
 
 ```python
 class Solution:

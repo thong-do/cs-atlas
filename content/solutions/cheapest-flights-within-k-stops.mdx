@@ -109,4 +109,4 @@ Trace for the same input, `prices` after each round:
 
 In round 1, the flight `1 → 2` reads the old `prices[1]`, which is still infinite, so the two-flight route to city 2 has to wait for round 2. The answer is `prices[3] = 3`. With `k = 1` the loop stops after round 2 and the answer is 6.
 
-**Complexity:** O(k · (n + E)) time for E flights: k + 1 rounds, each copying n prices and relaxing every flight once. O(n) space for `prices` and `nxt`.
+**Complexity:** O((k + 1) · (n + E)) time for E flights: k + 1 rounds, each copying n prices and relaxing every flight once. O(n) space for `prices` and `nxt`.

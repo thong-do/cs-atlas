@@ -56,7 +56,7 @@ class Solution:
         return best(0, False)
 ```
 
-Trace for `prices = [1, 4, 2, 1, 5]`, listing the questions asked more than once before the last day:
+Trace for `prices = [1, 4, 2, 1, 5]`, listing the questions asked more than once on real days (day 5 and later are the past-the-end base cases):
 
 | day | holding | times called |
 |---|---|---|
@@ -74,7 +74,7 @@ The answer is 7 (buy at 1, sell at 4, rest, buy at 1, sell at 5) after 41 calls.
 
 ## Optimal
 
-Walk the days once, keeping the best profit in each mood at the end of the day: `hold`, `sold` and `rest`.
+Walk the days once, keeping the best profit in each mood at the end of the day, `hold`, `sold` and `rest`; the Brute force's "sell, then jump to `day + 2`" becomes its own mood, `sold`, so every mood needs only yesterday's values.
 
 1. Before day 0 you can only be resting with 0: `hold` and `sold` start at minus infinity.
 2. For each price `p`, the new `hold` is the larger of `hold` and `rest - p` (buy).

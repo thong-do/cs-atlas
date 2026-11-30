@@ -53,7 +53,7 @@ class Solution:
         return ways(0, amount)
 ```
 
-Trace for `amount = 5`, `coins = [1, 2, 5]`, listing questions asked more than once:
+Trace for `amount = 5`, `coins = [1, 2, 5]`, listing some of the questions asked more than once:
 
 | i | a | coins left | times called |
 |---|---|---|---|
@@ -71,11 +71,11 @@ The answer is 4 (5, 2+2+1, 2+1+1+1, 1+1+1+1+1) after 47 calls on 28 different qu
 
 ## Optimal
 
-Keep a row `dp`, where `dp[a]` counts the combinations that make `a` from the coin kinds brought in so far, and bring the kinds in one at a time (the table `dp[i][a]` squeezed into one row).
+Keep a row `dp`, where `dp[a]` counts the combinations that make `a` from the coin kinds brought in so far (the Brute force's question, with the kinds taken from the other end), and bring the kinds in one at a time.
 
 1. Start with `dp[0] = 1` (take nothing) and every other entry 0.
 2. For each `coin`, walk `a` upward from `coin` to `amount`.
-3. Add `dp[a - coin]`: that entry already allows this coin, so the coin may repeat.
+3. Add `dp[a - coin]`: going left to right, that entry already allows this coin, which is the Brute force's "use it again".
 4. Return `dp[amount]`.
 
 ```python

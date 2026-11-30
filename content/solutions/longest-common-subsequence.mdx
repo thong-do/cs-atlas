@@ -27,7 +27,7 @@ large:
 
 ## Intuition
 
-Lay the two words side by side and look at their last letters. If they are the same, that letter can end a common subsequence, so count it and look at both words without it. If they differ, at least one of the two letters is not in the answer, so try dropping the last letter of the first word, then of the second, and keep the better result. Every question is about a prefix of each word, so the answers fit in a table with one row per prefix of the first word and one column per prefix of the second, filled from the empty prefixes outward.
+Picture two playlists and the longest run of songs both play in the same order, skips allowed. Compare their last songs: if they are the same, that song can end the shared run, so count it and look at both lists without it. If they differ, at least one of the two is not in the answer, so drop the last song of one list or the other and keep the better result. With words, the songs are letters. Every question is about a prefix of each word, so the answers fit in a table with one row per prefix of the first word and one column per prefix of the second, filled from the empty prefixes outward.
 
 ## Brute force
 

@@ -27,7 +27,7 @@ large:
 
 ## Intuition
 
-Think about the last letter of each word. If they are the same, leave them alone; the cost is whatever it takes to fix the rest. If they differ, the cheapest fix ends with one of three edits: delete the first word's last letter, insert the second word's last letter, or replace one with the other. Each of these leaves a smaller pair of prefixes to fix, so the answers fit in a table with one row per prefix of the first word and one column per prefix of the second. Turning a word into nothing, or nothing into a word, costs its length, which fills the first row and column.
+Picture fixing a mistyped word with three keys, delete, insert and overwrite, each press costing one. Work from the end: if the last letters already agree, leave them and fix the rest; if not, the cheapest fix ends with deleting the typed word's last letter, inserting the target's last letter, or overwriting one with the other. Each of these leaves a smaller pair of prefixes to fix, so the answers fit in a table with one row per prefix of the first word and one column per prefix of the second. Turning a word into nothing, or nothing into a word, costs its length, which fills the first row and column.
 
 ## Brute force
 

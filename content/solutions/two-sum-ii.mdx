@@ -1,0 +1,94 @@
+---
+problem: two-sum-ii
+hook: "Too big? Drop the right end. Too small? Drop the left."
+entry: twoSum
+harness: function
+cases:
+  - args: [[1, 3, 4, 6, 9], 9]
+    expect: [2, 4]
+  - args: [[5, 5], 10]
+    expect: [1, 2]
+  - args: [[-8, -3, 0, 2], -11]
+    expect: [1, 2]
+  - args: [[-4, 1, 1, 7], 2]
+    expect: [2, 3]
+  - args: [[0, 2, 4, 9, 12], 21]
+    expect: [4, 5]
+large:
+  args: "[[-1000] * 29998 + [999, 1000], 1999]"
+  expect: [29999, 30000]
+---
+
+## Intuition
+
+You stand at a shelf of items sorted by price, with a friend at the cheap end and you at the expensive end, looking for two items that cost exactly your budget. If your two items cost too much, your item is too pricey even next to the cheapest one left, so you step one item to the left. If they cost too little, your friend's item is too cheap even next to the priciest one left, so your friend steps right. Each step rules out one item for good, until the pair adds up.
+
+## Brute force
+
+Try every pair of positions and return the first pair that adds up to `target`, counting positions from 1.
+
+1. Pick each position `i` in turn.
+2. Pair it with every later position `j`.
+3. When `numbers[i] + numbers[j]` equals `target`, return `[i + 1, j + 1]`.
+
+```python
+class Solution:
+    def twoSum(self, numbers: List[int], target: int) -> List[int]:
+        n = len(numbers)
+        for i in range(n):
+            for j in range(i + 1, n):
+                if numbers[i] + numbers[j] == target:
+                    return [i + 1, j + 1]
+        return []
+```
+
+Trace for `numbers = [1, 3, 4, 6, 9]`, `target = 9`:
+
+| i | j | numbers[i] + numbers[j] | equals 9? |
+|---|---|---|---|
+| 0 | 1 | 4 | no |
+| 0 | 2 | 5 | no |
+| 0 | 3 | 7 | no |
+| 0 | 4 | 10 | no |
+| 1 | 2 | 7 | no |
+| 1 | 3 | 9 | yes, return `[2, 4]` |
+
+**Complexity:** O(n²) time, because in the worst case nearly all n(n − 1)/2 pairs are tried. O(1) extra space.
+
+**What's wasted:** the brute force ignores the sorting. After `1 + 9 = 10` is too big, every other pair with the 9 is at least as big, yet the 9 keeps being tried with each new `i`. One comparison can rule out a whole row of pairs.
+
+## Optimal
+
+Put `left` on the smallest number and `right` on the largest; if their sum is too small move `left` up, if too big move `right` down.
+
+1. Start `left` at the first index and `right` at the last.
+2. Add `numbers[left]` and `numbers[right]` into `total`.
+3. If `total` equals `target`, return both positions counted from 1.
+4. If `total` is too small, move `left` right; if too big, move `right` left.
+
+```python
+class Solution:
+    def twoSum(self, numbers: List[int], target: int) -> List[int]:
+        left, right = 0, len(numbers) - 1
+        while left < right:
+            total = numbers[left] + numbers[right]
+            if total == target:
+                return [left + 1, right + 1]
+            if total < target:
+                left += 1             # too small even with the largest number left
+            else:
+                right -= 1            # too big even with the smallest number left
+        return []
+```
+
+Trace for `numbers = [1, 3, 4, 6, 9]`, `target = 9`:
+
+| left | right | total | move |
+|---|---|---|---|
+| 0 | 4 | 10 | too big, `right` left |
+| 0 | 3 | 7 | too small, `left` right |
+| 1 | 3 | 9 | return `[2, 4]` |
+
+Three sums settled what took the brute force six.
+
+**Complexity:** O(n) time: each step moves `left` or `right` one place toward the other, so there are at most n − 1 steps. O(1) extra space.

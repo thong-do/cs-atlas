@@ -1,0 +1,113 @@
+---
+problem: 3sum
+hook: "Pin the smallest, then squeeze the other two from both ends."
+entry: threeSum
+harness: function
+compare: unordered-deep
+cases:
+  - args: [[2, -1, 1, 0, -1]]
+    expect: [[-1, -1, 2], [-1, 0, 1]]
+  - args: [[0, 0, 0]]
+    expect: [[0, 0, 0]]
+  - args: [[1, 2, -4]]
+    expect: []
+  - args: [[0, 0, 0, 0, 0]]
+    expect: [[0, 0, 0]]
+  - args: [[-2, 0, 1, 1, 2, -2, 0]]
+    expect: [[-2, 0, 2], [-2, 1, 1]]
+  - args: [[3, -6, 3, -1, 2, -1, 4]]
+    expect: [[-6, 2, 4], [-6, 3, 3], [-1, -1, 2]]
+large:
+  args: "[list(range(1, 2999)) + [-1, 0]]"
+  expect: [[-1, 0, 1]]
+---
+
+## Intuition
+
+Line the numbers up from smallest to largest. Put a pin in one number and ask: which two numbers to its right cancel it out? That is the sorted pair search again: one finger on the smallest of the rest, one on the largest, moving the left finger up when the total is too small and the right finger down when it is too big. Because equal numbers now sit side by side, skipping a number equal to the one before it is all it takes to avoid listing the same triplet twice.
+
+## Brute force
+
+Try every triple of positions, and collect each triple that sums to 0 in sorted form in a set, so repeats collapse.
+
+1. Pick positions `i < j < k` in every way.
+2. If `nums[i] + nums[j] + nums[k]` is 0, sort the three values.
+3. Add them to the set `found`, which keeps one copy of each.
+4. Return the triplets in `found` as lists.
+
+```python
+class Solution:
+    def threeSum(self, nums: List[int]) -> List[List[int]]:
+        n = len(nums)
+        found = set()
+        for i in range(n):
+            for j in range(i + 1, n):
+                for k in range(j + 1, n):
+                    if nums[i] + nums[j] + nums[k] == 0:
+                        found.add(tuple(sorted((nums[i], nums[j], nums[k]))))
+        return [list(t) for t in found]
+```
+
+Trace for `nums = [2, -1, 1, 0, -1]`, the 3 of 10 triples that sum to 0:
+
+| i | j | k | values | found afterwards |
+|---|---|---|---|---|
+| 0 | 1 | 4 | 2, -1, -1 | `{(-1, -1, 2)}` |
+| 1 | 2 | 3 | -1, 1, 0 | adds `(-1, 0, 1)` |
+| 2 | 3 | 4 | 1, 0, -1 | no change |
+
+The last triple sorts to `(-1, 0, 1)` again, so the set keeps a single copy.
+
+**Complexity:** O(n³) time: all n(n − 1)(n − 2)/6 triples are summed. O(t) extra space for the t different triplets in `found`.
+
+**What's wasted:** for each pair `i, j`, the inner loop scans for one value, the one that makes the sum 0, and the set has to clean up repeats after the fact. Sorting first turns "find two numbers that sum to a value" into the O(n) two-pointer walk, and puts repeats side by side where they can be skipped.
+
+## Optimal
+
+Sort, fix the first value `nums[i]`, and find pairs to its right with `left` and `right` moving in from both ends; skip values equal to the one before so no triplet repeats.
+
+1. Sort `nums`, and stop once `nums[i]` is positive: three positives can't sum to 0.
+2. Skip `i` if `nums[i]` equals the value before it.
+3. Start `left` just after `i` and `right` at the end, and add the three into `total`.
+4. Too small: move `left` up. Too big: move `right` down.
+5. On 0, record the triplet, move both, and push `left` past copies of the value just used.
+
+```python
+class Solution:
+    def threeSum(self, nums: List[int]) -> List[List[int]]:
+        nums.sort()
+        result = []
+        n = len(nums)
+        for i in range(n - 2):
+            if nums[i] > 0:
+                break                          # the rest are positive too
+            if i > 0 and nums[i] == nums[i - 1]:
+                continue                       # same first value, same triplets
+            left, right = i + 1, n - 1
+            while left < right:
+                total = nums[i] + nums[left] + nums[right]
+                if total < 0:
+                    left += 1
+                elif total > 0:
+                    right -= 1
+                else:
+                    result.append([nums[i], nums[left], nums[right]])
+                    left += 1
+                    right -= 1
+                    while left < right and nums[left] == nums[left - 1]:
+                        left += 1
+        return result
+```
+
+Trace for `nums = [2, -1, 1, 0, -1]`, sorted to `[-1, -1, 0, 1, 2]`:
+
+| i | left | right | total | step |
+|---|---|---|---|---|
+| 0 | 1 | 4 | 0 | record `[-1, -1, 2]` |
+| 0 | 2 | 3 | 0 | record `[-1, 0, 1]` |
+| 1 | | | | skip: same as `nums[0]` |
+| 2 | 3 | 4 | 3 | too big, `right` down |
+
+After the last row `left` and `right` meet, and `i = 2` is the last start, so the answer is `[[-1, -1, 2], [-1, 0, 1]]`.
+
+**Complexity:** O(n²) time: the sort is O(n log n), then for each `i` the two pointers take at most n steps between them. O(n) extra space at most, for the temporary memory of Python's sort; the output isn't counted.

@@ -132,7 +132,8 @@ Trace for `board = [["c", "a", "t"]]`, `words = ["cat", "at", "car"]`. Steps bac
 | (0, 1) | a | `ca` | | `[]` |
 | (0, 2) | t | `cat` | word; cut `cat` | `[cat]` |
 | (0, 1) | a | `a` | | `[cat]` |
-| (0, 2) | t | `at` | word; cut `at`, then `a` | `[cat, at]` |
+| (0, 2) | t | `at` | word; cut `at` | `[cat, at]` |
+| (0, 0) | c | none | stop; cut `a` | `[cat, at]` |
 | (0, 2) | t | none | stop | `[cat, at]` |
 
 `cat` and `car` share the walk through c and a, so `car` costs nothing extra; after the walk from (0, 1), the `a` branch is empty and is cut too.

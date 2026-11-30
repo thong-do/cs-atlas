@@ -57,9 +57,9 @@ Trace for `stones = [6, 2, 6, 3]`:
 
 One stone is left, so the answer is 1.
 
-**Complexity:** O(n² log n) time for n stones: each round removes at least one stone, so there are at most n − 1 rounds, each with a sort. O(n) extra space for the copy.
+**Complexity:** O(n²) time for n stones: the first sort is O(n log n), and after that the pile is a sorted run plus one appended stone, which Python's sort spots and fixes in O(n); each round removes at least one stone, so there are at most n − 1 rounds. O(n) extra space for the copy.
 
-**What's wasted:** every round re-sorts the whole pile, though only one stone changed and the rest are still in order. All the round needs is the two largest, which a heap hands over without ordering everything else.
+**What's wasted:** every round pays O(n) to re-sort a pile in which only one stone changed, and the rest are still in order. All the round needs is the two largest, which a heap hands over in O(log n) without ordering everything else.
 
 ## Optimal
 

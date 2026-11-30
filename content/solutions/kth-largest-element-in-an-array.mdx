@@ -19,8 +19,8 @@ cases:
   - args: [[1, 2, 3, 4, 5, 6], 6]
     expect: 1
 # Brute force passes large (check-solutions.py prints a WARN): LeetCode allows at most 100,000 numbers, and Python
-# sorts them in about 10 ms at C speed, faster than the heap's Python loop at any k. No legal input separates
-# them; the heap's gain is O(k) memory instead of O(n). large still catches an Optimal that rescans its kept
+# sorts them in about 10 ms at C speed; both it and the heap finish in milliseconds at any k. No legal input
+# separates them; the heap's gain is O(k) memory instead of O(n). large still catches an Optimal that rescans its kept
 # numbers in a Python loop for each new one.
 large:
   args: "[[(i * 7919) % 100000 for i in range(100000)], 50000]"

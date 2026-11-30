@@ -18,8 +18,8 @@ cases:
   - args: [[[3, 0], [2, 2]], 1]
     expect: [[2, 2]]
 # Brute force passes large (check-solutions.py prints a WARN): LeetCode allows at most 10,000 points, and Python
-# sorts 10,000 of them in about 2 ms at C speed, faster than the heap's Python loop at any k. No legal input
-# separates them; the heap's gain is O(k) memory instead of O(n). large still catches an Optimal that rescans the
+# sorts 10,000 of them in about 2 ms at C speed; both it and the heap finish in milliseconds at any k. No legal
+# input separates them; the heap's gain is O(k) memory instead of O(n). large still catches an Optimal that rescans the
 # points in a Python loop for each new one.
 large:
   args: "[[[x, -x] for x in range(10000, 0, -1)], 2]"
@@ -63,7 +63,7 @@ The first two positions give `[[-2, 0], [1, 2]]`.
 
 Keep the `k` closest points so far in a max-heap by distance, and drop the farthest whenever it holds `k + 1`.
 
-1. For each point `(x, y)`, push `(-(x * x + y * y), x, y)` onto `heap`; the minus makes it a max-heap.
+1. Push each point onto `heap` keyed by its negated squared distance, so the farthest is on top.
 2. If `heap` holds more than `k` points, pop the top, which is the farthest.
 3. Return the points left in `heap`.
 

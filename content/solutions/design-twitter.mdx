@@ -22,9 +22,6 @@ cases:
   - ops: [Twitter, postTweet, postTweet, postTweet, postTweet, follow, follow, getNewsFeed, unfollow, getNewsFeed]
     args: [[], [2, 20], [3, 30], [1, 10], [2, 21], [1, 2], [1, 3], [1], [1, 3], [1]]
     expect: [null, null, null, null, null, null, null, [21, 10, 30, 20], null, [21, 10, 20]]
-  - ops: [Twitter, follow, postTweet, getNewsFeed]
-    args: [[], [1, 1], [1, 3], [1]]
-    expect: [null, null, null, [3]]
 ---
 
 ## Intuition

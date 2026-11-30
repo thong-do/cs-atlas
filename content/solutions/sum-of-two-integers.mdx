@@ -1,0 +1,101 @@
+---
+problem: sum-of-two-integers
+hook: "XOR adds without carrying; AND finds the carries; repeat until none."
+entry: getSum
+harness: function
+cases:
+  - args: [3, 5]
+    expect: 8
+  - args: [1, 2]
+    expect: 3
+  - args: [-1, 1]
+    expect: 0
+  - args: [-12, -8]
+    expect: -20
+  - args: [0, 0]
+    expect: 0
+  - args: [1000, -1000]
+    expect: 0
+  - args: [-1000, -1000]
+    expect: -2000
+  - args: [7, -9]
+    expect: -2
+  - args: [-5, 0]
+    expect: -5
+  - args: [0, -7]
+    expect: -7
+---
+
+## Intuition
+
+Think of adding two numbers in columns on paper, but in binary, where each column only holds 0 or 1. In every column, the digit you write is 1 when exactly one of the two digits is 1, and you carry a 1 into the next column when both are. You can do that for all columns at once: write the no-carry digits, collect all the carries shifted one column left, and then add those two rows the same way. The carries move left each round, so after a few rounds there are none left. Negative numbers are stored as 32-bit patterns, so the work is kept to 32 columns.
+
+## Brute force
+
+Add column by column, like a hardware ripple adder: for each of the 32 bit positions, combine the two bits and the incoming carry.
+
+1. For each position `i` from 0 to 31, read bit `x` of `a` and bit `y` of `b`.
+2. Write `x ^ y ^ carry` into bit `i` of `result`.
+3. Set `carry` to 1 when at least two of `x`, `y` and `carry` are 1.
+4. If bit 31 of `result` is set, turn the 32-bit pattern back into a negative number.
+
+```python
+class Solution:
+    def getSum(self, a: int, b: int) -> int:
+        result, carry = 0, 0
+        for i in range(32):
+            x = (a >> i) & 1        # Python's >> keeps the sign, so negatives give their 32-bit pattern
+            y = (b >> i) & 1
+            result |= (x ^ y ^ carry) << i
+            carry = (x & y) | (carry & (x ^ y))
+        if result >> 31:            # bit 31 set: a negative 32-bit number
+            result = ~(result ^ 0xFFFFFFFF)
+        return result
+```
+
+Trace for `a = 3` (`011`) and `b = 5` (`101`):
+
+| i | x | y | carry in | bit written |
+|---|---|---|---|---|
+| 0 | 1 | 1 | 0 | 0 |
+| 1 | 1 | 0 | 1 | 0 |
+| 2 | 0 | 1 | 1 | 0 |
+| 3 | 0 | 0 | 1 | 1 |
+| 4 to 31 | 0 | 0 | 0 | 0 |
+
+The carry ripples from column 0 to column 3, and `result` is 8 (`1000`).
+
+**Complexity:** O(1) time: exactly 32 columns. O(1) extra space.
+
+**What's wasted:** the loop handles one column at a time and always visits all 32, even the columns where both numbers and the carry are 0. Bitwise operators work on all 32 columns in one step.
+
+## Optimal
+
+Split the sum into a no-carry part (`a ^ b`) and a carry part (`(a & b) << 1`), and add those two the same way until the carry is 0, keeping both to 32 bits.
+
+1. From the current `a` and `b`, work out `a ^ b`, the column digits without carries.
+2. Also work out `(a & b) << 1`, the carries moved one column left.
+3. Make these the new `a` and `b`, kept to 32 bits, and repeat while `b` is not 0.
+4. If `a` is above the largest 32-bit positive number, turn it back into a negative number.
+
+```python
+class Solution:
+    def getSum(self, a: int, b: int) -> int:
+        MASK, MAX = 0xFFFFFFFF, 0x7FFFFFFF
+        while b != 0:
+            a, b = (a ^ b) & MASK, ((a & b) << 1) & MASK   # the mask lets a carry fall off bit 31
+        return a if a <= MAX else ~(a ^ MASK)              # map the 32-bit pattern back to a negative
+```
+
+Trace for `a = 3` (`0011`) and `b = 5` (`0101`):
+
+| round | a afterwards | b afterwards |
+|---|---|---|
+| 1 | 6 (`0110`) | 2 (`0010`) |
+| 2 | 4 (`0100`) | 4 (`0100`) |
+| 3 | 0 (`0000`) | 8 (`1000`) |
+| 4 | 8 (`1000`) | 0 (`0000`) |
+
+Each round the carries sit one column further left, and once `b` is 0, `a` holds the sum. Without the mask, `a = -1, b = 1` would never stop: Python integers have no top bit for the carry to fall off.
+
+**Complexity:** O(1) time: the carry moves at least one column left per round, so at most 32 rounds. O(1) extra space.

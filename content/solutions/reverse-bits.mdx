@@ -1,0 +1,84 @@
+---
+problem: reverse-bits
+hook: "Pop n's last bit, push it onto the answer, 32 times."
+entry: reverseBits
+harness: function
+cases:
+  - args: [43261596]
+    expect: 964176192
+  - args: [2147483644]
+    expect: 1073741822
+  - args: [0]
+    expect: 0
+  - args: [6]
+    expect: 1610612736
+  # The original version of this problem passed any 32-bit unsigned value, odd ones and bit 31 included.
+  - args: [1]
+    expect: 2147483648
+  - args: [4294967293]
+    expect: 3221225471
+---
+
+## Intuition
+
+Think of a stack of 32 cards, each showing 0 or 1. Take the cards off the top one at a time and lay each on a new pile. The first card you take ends up at the bottom of the new pile and the last ends up on top, so the new pile is the old one upside down. Reversing bits is the same: take bits off one end of `n` and put each onto the answer, and the order flips by itself.
+
+## Brute force
+
+Write `n` as a 32-character binary string, reverse the string, and read it back as a number.
+
+1. Format `n` as a binary string `s`, padded with zeros to 32 characters.
+2. Reverse `s`.
+3. Read the reversed string back as a base-2 number.
+
+```python
+class Solution:
+    def reverseBits(self, n: int) -> int:
+        s = format(n, '032b')       # pad to 32: n's leading zeros become the answer's trailing zeros
+        return int(s[::-1], 2)
+```
+
+Trace for `n = 6`, which is `110` in binary:
+
+| step | value |
+|---|---|
+| s | 29 zeros, then `110` |
+| s[::-1] | `011`, then 29 zeros |
+| int(s[::-1], 2) | 1610612736 |
+
+**Complexity:** O(1) time and space: a 32-character string is built, reversed and parsed.
+
+**What's wasted:** the bits make a round trip through text: 32 characters written out, a reversed copy made, then parsed back. Each bit could move straight from `n` into the answer.
+
+## Optimal
+
+Take the last bit off `n` 32 times, and each time shift the answer left and drop that bit into its last place.
+
+1. Start `result` at 0.
+2. Shift `result` left by one and put the last bit of `n` in its lowest place.
+3. Shift `n` right by one to expose its next bit.
+4. Repeat steps 2 and 3 32 times, then return `result`.
+
+```python
+class Solution:
+    def reverseBits(self, n: int) -> int:
+        result = 0
+        for _ in range(32):
+            result = (result << 1) | (n & 1)   # n's lowest bit goes in at the bottom
+            n >>= 1
+        return result
+```
+
+Trace for `n = 6`:
+
+| round | n & 1 | result afterwards | n afterwards |
+|---|---|---|---|
+| 1 | 0 | 0 | 3 |
+| 2 | 1 | 1 | 1 |
+| 3 | 1 | 3 (`11`) | 0 |
+| 4 | 0 | 6 (`110`) | 0 |
+| 5 to 32 | 0 | doubles each round | 0 |
+
+After the last round `result` is 6 shifted left 28 more times, 1610612736: bits 1 and 2 of `n` have landed on bits 30 and 29.
+
+**Complexity:** O(1) time: exactly 32 rounds. O(1) extra space.

@@ -1,0 +1,106 @@
+---
+problem: best-time-to-buy-and-sell-stock-with-cooldown
+hook: "Three moods each evening: holding, just sold, or resting; update together."
+entry: maxProfit
+harness: function
+cases:
+  - args: [[1, 2, 3, 0, 2]]
+    expect: 3
+  - args: [[1]]
+    expect: 0
+  - args: [[5, 4, 3, 2, 1]]
+    expect: 0
+  - args: [[1, 2]]
+    expect: 1
+  - args: [[1, 4, 2, 1, 5]]
+    expect: 7
+  - args: [[2, 1, 4]]
+    expect: 3
+  - args: [[6, 1, 6, 4, 3, 0, 2]]
+    expect: 7
+  - args: [[1, 2, 4]]
+    expect: 3
+# The Brute force hits the recursion limit on 5,000 days before its exponential time shows; 25 rising prices
+# already take it over 3 million calls.
+large:
+  args: "[[(i * 7919) % 1001 for i in range(5000)]]"
+  expect: 405840
+---
+
+## Intuition
+
+At the end of each day a trader is in one of three moods: holding a share, having just sold one today, or resting with no share and free to buy tomorrow. Tomorrow's best profit in each mood depends only on today's three numbers: to hold, either keep holding or buy out of rest; to have just sold, sell what you held; to rest, either keep resting or come out of yesterday's sale, which is exactly the cooldown. Carry the three numbers from day to day, and at the end take the better of "just sold" and "resting".
+
+## Brute force
+
+Let `best(day, holding)` be the most profit from `day` onward, and at every day try waiting and acting with recursion.
+
+1. Past the last day there is nothing left to earn: return 0.
+2. Waiting gives `best(day + 1, holding)`.
+3. Holding, you may sell: `prices[day] + best(day + 2, False)`, skipping the cooldown day.
+4. Not holding, you may buy: `-prices[day] + best(day + 1, True)`. Return the larger option, from `best(0, False)`.
+
+```python
+class Solution:
+    def maxProfit(self, prices: List[int]) -> int:
+        def best(day: int, holding: bool) -> int:    # most profit from this day on
+            if day >= len(prices):
+                return 0
+            wait = best(day + 1, holding)
+            if holding:
+                act = prices[day] + best(day + 2, False)     # sell, then sit out tomorrow
+            else:
+                act = -prices[day] + best(day + 1, True)     # buy
+            return max(wait, act)
+
+        return best(0, False)
+```
+
+Trace for `prices = [1, 4, 2, 1, 5]`, listing the questions asked more than once before the last day:
+
+| day | holding | times called |
+|---|---|---|
+| 2 | True | 2 |
+| 3 | False | 2 |
+| 3 | True | 3 |
+| 4 | False | 4 |
+| 4 | True | 5 |
+
+The answer is 7 (buy at 1, sell at 4, rest, buy at 1, sell at 5) after 41 calls.
+
+**Complexity:** O(2ⁿ) time in the worst case, since every day branches into waiting and acting. O(n) stack space.
+
+**What's wasted:** "day 4, holding a share" is asked five times, though its answer depends only on the day and whether a share is held. There are only 2n such questions, and each day's answers depend only on the next two days.
+
+## Optimal
+
+Walk the days once, keeping the best profit in each mood at the end of the day: `hold`, `sold` and `rest`.
+
+1. Before day 0 you can only be resting with 0: `hold` and `sold` start at minus infinity.
+2. For each price `p`, the new `hold` is the larger of `hold` and `rest - p` (buy).
+3. The new `sold` is `hold + p`, and the new `rest` is the larger of `rest` and `sold`.
+4. Update all three from yesterday's values at once; return the larger of `sold` and `rest`.
+
+```python
+class Solution:
+    def maxProfit(self, prices: List[int]) -> int:
+        hold, sold, rest = float('-inf'), float('-inf'), 0
+        for p in prices:
+            # rest - p: you can only buy after a rest day, which is the cooldown
+            hold, sold, rest = max(hold, rest - p), hold + p, max(rest, sold)
+        return max(sold, rest)
+```
+
+Trace for `prices = [1, 4, 2, 1, 5]`, values at the end of each day:
+
+| p | hold | sold | rest |
+|---|---|---|---|
+| 1 | -1 | -inf | 0 |
+| 4 | -1 | 3 | 0 |
+| 2 | -1 | 1 | 3 |
+| 1 | 2 | 0 | 3 |
+| 5 | 2 | 7 | 3 |
+
+On day 3 (`p = 1`), `hold` becomes `rest - p = 3 - 1 = 2`: the profit from the first sale, carried through the rest day. The answer is `max(7, 3) = 7`.
+
+**Complexity:** O(n) time, constant work per day. O(1) space.

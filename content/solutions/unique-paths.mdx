@@ -1,0 +1,92 @@
+---
+problem: unique-paths
+hook: "A crossing's routes: those from the north plus those from the west."
+entry: uniquePaths
+harness: function
+cases:
+  - args: [3, 7]
+    expect: 28
+  - args: [3, 2]
+    expect: 3
+  - args: [1, 1]
+    expect: 1
+  - args: [1, 5]
+    expect: 1
+  - args: [5, 1]
+    expect: 1
+  - args: [3, 3]
+    expect: 6
+  - args: [10, 10]
+    expect: 48620
+# The Brute force makes 2,333,606,219 calls here; the answer is just inside LeetCode's 2 * 10^9 bound.
+large:
+  args: "[17, 18]"
+  expect: 1166803110
+---
+
+## Intuition
+
+Picture a city grid where you may only walk east or south. Any route into a crossing arrived from the crossing just north of it or the one just west of it, so the routes into a crossing are the routes into its north neighbour plus the routes into its west neighbour. Along the top street and the left avenue there is only one way to walk. Fill the grid row by row with those sums, like a spreadsheet, and the bottom-right crossing holds the answer.
+
+## Brute force
+
+Let `paths(r, c)` count the routes into cell `(r, c)`, and compute it from the cell above and the cell to the left with recursion.
+
+1. In the top row or the left column there is one route: return 1.
+2. Otherwise return `paths(r - 1, c) + paths(r, c - 1)`.
+3. The answer is `paths(m - 1, n - 1)`.
+
+```python
+class Solution:
+    def uniquePaths(self, m: int, n: int) -> int:
+        def paths(r: int, c: int) -> int:    # routes into cell (r, c)
+            if r == 0 or c == 0:
+                return 1
+            return paths(r - 1, c) + paths(r, c - 1)
+
+        return paths(m - 1, n - 1)
+```
+
+Trace for `m = 3`, `n = 4`, counting how often each cell is asked for:
+
+| r \ c | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| 0 | 0 | 3 | 2 | 1 |
+| 1 | 3 | 3 | 2 | 1 |
+| 2 | 1 | 1 | 1 | 1 |
+
+19 calls to return 10, and cell `(1, 1)` is worked out three times. For a 17 × 18 grid it is over 2.3 billion calls.
+
+**Complexity:** O(C(m + n − 2, m − 1)) time, the number of routes itself, since every route ends in its own base-case call. O(m + n) stack space for one route's worth of calls.
+
+**What's wasted:** the count for a cell never changes, yet it is recomputed once for every route that passes through it. Filled in row by row, each cell can be computed once from two cells that are already done.
+
+## Optimal
+
+Fill a table `dp`, where `dp[r][c]` is the number of routes into cell `(r, c)`, row by row from the top-left.
+
+1. Start every entry at 1, which is right for the top row and the left column.
+2. For every other cell, set `dp[r][c] = dp[r - 1][c] + dp[r][c - 1]`.
+3. Return the bottom-right entry.
+
+```python
+class Solution:
+    def uniquePaths(self, m: int, n: int) -> int:
+        dp = [[1] * n for _ in range(m)]     # dp[r][c]: routes into cell (r, c)
+        for r in range(1, m):
+            for c in range(1, n):
+                dp[r][c] = dp[r - 1][c] + dp[r][c - 1]
+        return dp[m - 1][n - 1]
+```
+
+Trace for `m = 3`, `n = 4`, the filled table:
+
+| r \ c | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| 0 | 1 | 1 | 1 | 1 |
+| 1 | 1 | 2 | 3 | 4 |
+| 2 | 1 | 3 | 6 | 10 |
+
+For example `dp[2][2] = dp[1][2] + dp[2][1] = 3 + 3 = 6`. The answer is `dp[2][3] = 10`.
+
+**Complexity:** O(m · n) time, one addition per cell. O(m · n) space for `dp`; each row only reads the row above, so keeping a single row would bring it down to O(n).

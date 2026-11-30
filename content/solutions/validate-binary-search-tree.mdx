@@ -13,6 +13,8 @@ cases:
     expect: true
   - args: [[1, 1]]
     expect: false
+  - args: [[1, null, 1]]
+    expect: false
   - args: [[10, 5, 15, null, null, 6, 20]]
     expect: false
   - args: [[-2147483648, null, 2147483647]]
@@ -20,7 +22,8 @@ cases:
   - args: [[3, 1, 5, 0, 2, 4, 6]]
     expect: true
 # No large: the approaches differ by a factor of the height h, and the checker runs with Python's default
-# recursion limit, so a tree deep enough to separate them would overflow both.
+# recursion limit, which keeps a test tree under about 1,000 levels. The worst legal tree (a ~950-node chain with
+# the rest of LeetCode's 10,000 nodes below it) takes the Brute force about 1.5 s, too close to 2 s to separate reliably.
 ---
 
 ## Intuition

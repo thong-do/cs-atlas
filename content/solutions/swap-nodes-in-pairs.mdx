@@ -62,7 +62,7 @@ Relinking in that order gives `2 → 1 → 4 → 3`.
 
 **Complexity:** O(n) time, three passes over n nodes. O(n) extra space for `nodes`.
 
-**What's wasted:** `nodes` holds every node at once, but swapping a pair only ever touches those two nodes and the node that follows them. The rest of the list is the same problem again, one pair shorter.
+**What's wasted:** the array costs index bookkeeping and a second pass just to relink, although swapping a pair only ever touches those two nodes and whatever follows them. The rest of the list is the same problem again, one pair shorter, so a recursive call can hand it back already swapped (though the calls still cost O(n) stack).
 
 ## Better
 

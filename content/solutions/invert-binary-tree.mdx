@@ -1,6 +1,6 @@
 ---
 problem: invert-binary-tree
-hook: "Swap your own two children, then let each child do the same."
+hook: "Mirror both children first, then hang them on opposite sides."
 entry: invertTree
 harness: function
 args: [treenode]
@@ -23,7 +23,7 @@ cases:
 
 ## Intuition
 
-Hold a hanging mobile up to a mirror. In the reflection, everything that hung on the left now hangs on the right, and that is true at every level, not just the top bar: each small bar's two ends have traded places too. So you can mirror the whole mobile one bar at a time. At each bar, swap what hangs from its two ends, and then do the same at each bar below it.
+Hold a hanging mobile up to a mirror. In the reflection, everything that hung on the left now hangs on the right, and that is true at every level, not just the top bar: each small bar's two ends have traded places too. So you can mirror the whole mobile from the bottom up. At each bar, first let the two pieces hanging from it be mirrored, then swap which end each one hangs from.
 
 ## Brute force
 

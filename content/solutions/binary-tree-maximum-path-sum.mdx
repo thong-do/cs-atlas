@@ -19,8 +19,12 @@ cases:
     expect: 7
   - args: [[0]]
     expect: 0
-# No large: the approaches differ by a factor of the height h, and the checker runs with Python's default
-# recursion limit, so a tree deep enough to separate them would overflow both.
+# large: LeetCode allows 30,000 nodes. An 800-node chain with 29,200 nodes hanging below it stays about 815 levels
+# deep, under the checker's recursion limit, yet the Brute force recomputes gains for every ancestor: 4 to 5 s,
+# against 0.03 s for the Optimal. Values cycle through -1000..1000.
+large:
+  args: "[[1] + [1, None] * 799 + [(i * 7919) % 2001 - 1000 for i in range(29200)]]"
+  expect: 14314
 ---
 
 ## Intuition

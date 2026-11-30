@@ -17,8 +17,9 @@ cases:
     expect: 4
   - args: [[-5, -5, -5]]
     expect: 2
-# No large: the approaches differ only by a factor of the height h, and the checker builds trees with Python's
-# default recursion limit, so a tree deep enough to separate them would overflow every recursive approach.
+# No large: the approaches differ by a factor of the height h, and the checker runs with Python's default
+# recursion limit, which keeps a test tree under about 1,000 levels. At that height the Brute force's path copies
+# run at C speed and it finishes the tallest legal tree in about 0.03 s, so no input separates the approaches.
 ---
 
 ## Intuition

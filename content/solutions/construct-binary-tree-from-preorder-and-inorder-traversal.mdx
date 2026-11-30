@@ -17,7 +17,9 @@ cases:
     expect: [-1, -2, -3, null, -4]
   - args: [[5, 4, 3, 2, 8, 9], [2, 3, 4, 5, 8, 9]]
     expect: [5, 4, 8, 3, null, null, 9, 2]
-# No large: the output is a tree, so an expect of LeetCode's maximum size (3,000 nodes) won't fit in the frontmatter.
+# No large: nothing separates the approaches. The checker's default recursion limit keeps a test tree under about
+# 1,000 levels, and on a legal 3,000-node tree 950 levels deep the Brute force's C-speed slicing and index() finish
+# in about 0.06 s. (A 3,000-node expect would also be an awkward ~15 KB of frontmatter.)
 ---
 
 ## Intuition

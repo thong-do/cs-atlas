@@ -17,8 +17,8 @@ cases:
     expect: [[5], [-1, -1], [0, 7]]
   - args: [[1, 2, 3, 4, 5, 6, 7]]
     expect: [[1], [2, 3], [4, 5, 6, 7]]
-# No large: the Brute force's extra cost grows with the height, and the checker runs with Python's default
-# recursion limit, so a tree tall enough to separate the approaches would overflow the Brute force first.
+# No large: LeetCode allows at most 2,000 nodes, and the checker's default recursion limit keeps a test tree under
+# about 1,000 levels; the Brute force finishes the tallest such tree in about 0.04 s, so no input separates them.
 ---
 
 ## Intuition

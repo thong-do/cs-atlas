@@ -1,0 +1,103 @@
+---
+problem: merge-intervals
+hook: "Sort by start; each booking stretches the last block or opens one."
+entry: merge
+harness: function
+cases:
+  - args: [[[1, 3], [8, 10], [2, 6]]]
+    expect: [[1, 6], [8, 10]]
+  - args: [[[1, 4], [4, 5]]]
+    expect: [[1, 5]]
+  - args: [[[1, 10], [2, 3], [4, 5]]]
+    expect: [[1, 10]]
+  - args: [[[5, 7]]]
+    expect: [[5, 7]]
+  - args: [[[0, 0], [1, 1]]]
+    expect: [[0, 0], [1, 1]]
+  - args: [[[9, 12], [2, 3], [3, 4], [0, 1]]]
+    expect: [[0, 1], [2, 4], [9, 12]]
+  - args: [[[2, 3], [4, 5], [1, 10]]]
+    expect: [[1, 10]]
+# Five isolated points come first and 9,995 overlapping copies after them. Each of the Brute force's 9,995
+# scans first re-checks the five points against every other interval (about 11 s in all; Optimal 0.01 s).
+large:
+  args: "[[[0, 0], [2, 2], [4, 4], [6, 6], [8, 8]] + [[10, 10000]] * 9995]"
+  expect: [[0, 0], [2, 2], [4, 4], [6, 6], [8, 8], [10, 10000]]
+---
+
+## Intuition
+
+Think of a list of bookings for one meeting room, written down in no particular order, and you want to know the blocks of time the room is busy. First sort the bookings by start time. Then go down the list: a booking that starts before the current busy block ends just stretches that block (if it ends later), and a booking that starts after the block ends opens a new block. Because the list is sorted, a booking can only ever touch the block you are building right now.
+
+## Brute force
+
+Keep merging any two intervals that share a point, rescanning from the top after each merge, until no pair shares a point.
+
+1. Copy the intervals into `merged`.
+2. Scan pairs `i`, `j` for two intervals `a`, `b` that share a point.
+3. Replace `a` with their union, remove `b`, and rescan from the top.
+4. When a full scan finds no such pair, return `merged` sorted.
+
+```python
+class Solution:
+    def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+        merged = [list(iv) for iv in intervals]
+        found = True
+        while found:
+            found = False
+            for i in range(len(merged)):
+                for j in range(i + 1, len(merged)):
+                    a, b = merged[i], merged[j]
+                    if a[0] <= b[1] and b[0] <= a[1]:      # they share a point
+                        merged[i] = [min(a[0], b[0]), max(a[1], b[1])]
+                        merged.pop(j)
+                        found = True
+                        break
+                if found:
+                    break                                  # rescan from the top
+        return sorted(merged)
+```
+
+Trace for `intervals = [[1, 3], [8, 10], [2, 6]]`:
+
+| scan | i | j | a, b share a point? | merged afterwards |
+|---|---|---|---|---|
+| 1 | 0 | 1 | `[1, 3]`, `[8, 10]`: no | unchanged |
+| 1 | 0 | 2 | `[1, 3]`, `[2, 6]`: yes | `[[1, 6], [8, 10]]` |
+| 2 | 0 | 1 | `[1, 6]`, `[8, 10]`: no | unchanged, done |
+
+**Complexity:** O(n³) time in the worst case: there can be n − 1 merges, and each rescan may check O(n²) pairs before it finds the next one. O(n) extra space for `merged`.
+
+**What's wasted:** after every merge the scan starts over and compares intervals that are nowhere near each other. Once the intervals are sorted by start, an interval can only overlap the block just before it, so one comparison per interval is enough.
+
+## Optimal
+
+Sort by start, then sweep once: each interval either stretches the last block in `merged` or starts a new one.
+
+1. Sort `intervals` by start.
+2. For each `start`, `end`, if `start` is at most the last block's end, they overlap.
+3. If they overlap, raise the last block's end to `end` when `end` is larger.
+4. Otherwise append `[start, end]` as a new block.
+
+```python
+class Solution:
+    def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+        intervals.sort(key=lambda iv: iv[0])
+        merged = []
+        for start, end in intervals:
+            if merged and start <= merged[-1][1]:          # touches or overlaps the last block
+                merged[-1][1] = max(merged[-1][1], end)    # max: a short interval must not shrink it
+            else:
+                merged.append([start, end])
+        return merged
+```
+
+Trace for `intervals = [[1, 3], [8, 10], [2, 6]]`, sorted to `[[1, 3], [2, 6], [8, 10]]`:
+
+| start | end | overlaps last block? | merged afterwards |
+|---|---|---|---|
+| 1 | 3 | no block yet | `[[1, 3]]` |
+| 2 | 6 | yes, 2 ≤ 3 | `[[1, 6]]` |
+| 8 | 10 | no, 8 > 6 | `[[1, 6], [8, 10]]` |
+
+**Complexity:** O(n log n) time for the sort; the sweep is O(n). O(n) extra space for `merged`, plus the sort's temporary memory.

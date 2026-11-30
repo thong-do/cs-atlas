@@ -1,0 +1,95 @@
+---
+problem: summary-ranges
+hook: "Count along out loud; where a number gets skipped, close the range."
+entry: summaryRanges
+harness: function
+cases:
+  - args: [[0, 1, 3]]
+    expect: ["0->1", "3"]
+  - args: [[]]
+    expect: []
+  - args: [[7]]
+    expect: ["7"]
+  - args: [[0, 2, 3, 4, 6, 8, 9]]
+    expect: ["0", "2->4", "6", "8->9"]
+  - args: [[-3, -2, -1, 5]]
+    expect: ["-3->-1", "5"]
+  - args: [[-2147483648, 2147483647]]
+    expect: ["-2147483648", "2147483647"]
+  - args: [[1, 2, 3, 4]]
+    expect: ["1->4"]
+# No large: LeetCode allows at most 20 numbers, too few for the Brute force's O(n²) to matter.
+---
+
+## Intuition
+
+Read the numbers out loud as if you were counting: 0, 1, then 3. As long as each number is the one you expected next, you are still inside the same range. The moment a number is skipped, the range you were in has ended at the number before the gap, and a new one starts. A range that started and ended on the same number is written as just that number.
+
+## Brute force
+
+For each number, ask whether the number just below it is in the list; if not, it starts a range, so count upward while the next number is present.
+
+1. For each value `x`, skip it if `x - 1` is in `nums`, since it belongs to an earlier range.
+2. Otherwise start `end` at `x` and raise it while `end + 1` is in `nums`.
+3. Add `"x"` to `ranges` if `end` equals `x`, else `"x->end"`.
+
+```python
+class Solution:
+    def summaryRanges(self, nums: List[int]) -> List[str]:
+        ranges = []
+        for x in nums:
+            if x - 1 in nums:            # x continues a range that started earlier
+                continue
+            end = x
+            while end + 1 in nums:       # each test scans the whole list
+                end += 1
+            ranges.append(str(x) if end == x else f"{x}->{end}")
+        return ranges
+```
+
+Trace for `nums = [0, 1, 3]`:
+
+| x | x - 1 in nums? | end | ranges afterwards |
+|---|---|---|---|
+| 0 | no | 1 | `["0->1"]` |
+| 1 | yes, skip | | `["0->1"]` |
+| 3 | no | 3 | `["0->1", "3"]` |
+
+**Complexity:** O(n²) time: each `in` test scans the list, and there are at most 2n of them (one per value, plus one per step of `end`). O(1) extra space besides the output.
+
+**What's wasted:** every `in` test searches the whole list for one number, but the list is sorted and has no repeats, so `x + 1`, if it is there at all, is the very next element. Comparing neighbours is enough.
+
+## Optimal
+
+Walk the list once with two indexes: `i` marks where a range starts, and `j` slides right while each next value is exactly one more.
+
+1. Start `i` at 0.
+2. Move `j` from `i` to the right while `nums[j + 1]` equals `nums[j] + 1`.
+3. Add `nums[i]` alone if `i` equals `j`, else `"nums[i]->nums[j]"`, to `ranges`.
+4. Jump `i` to `j + 1` and repeat until the list ends.
+
+```python
+class Solution:
+    def summaryRanges(self, nums: List[int]) -> List[str]:
+        ranges = []
+        i = 0
+        while i < len(nums):
+            j = i
+            while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+                j += 1                   # still counting without a gap
+            if i == j:
+                ranges.append(str(nums[i]))
+            else:
+                ranges.append(f"{nums[i]}->{nums[j]}")
+            i = j + 1                    # the next range starts after the gap
+        return ranges
+```
+
+Trace for `nums = [0, 1, 3]`:
+
+| i | j stops at | ranges afterwards |
+|---|---|---|
+| 0 | 1, since 3 ≠ 1 + 1 | `["0->1"]` |
+| 2 | 2, the last index | `["0->1", "3"]` |
+
+**Complexity:** O(n) time: `j` moves over each index once, and `i` only jumps forward. O(1) extra space besides the output.

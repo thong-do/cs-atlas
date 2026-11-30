@@ -1,0 +1,107 @@
+---
+problem: minimum-interval-to-include-each-query
+hook: "Walk the street in order; toss zones that ended behind you."
+entry: minInterval
+harness: function
+cases:
+  - args: [[[1, 3], [2, 6], [4, 4]], [5, 1, 4]]
+    expect: [5, 3, 1]
+  - args: [[[1, 3], [2, 6], [4, 4], [5, 9]], [4, 1, 7, 10, 3]]
+    expect: [1, 3, 5, -1, 3]
+  - args: [[[2, 2]], [1, 2, 3]]
+    expect: [-1, 1, -1]
+  - args: [[[1, 10], [3, 5]], [4, 4, 10]]
+    expect: [3, 3, 10]
+  - args: [[[5, 5], [1, 10000000]], [5, 10000000]]
+    expect: [1, 10000000]
+  - args: [[[4, 8], [6, 6]], [6, 4, 8, 3]]
+    expect: [1, 5, 5, -1]
+  - args: [[[1, 5], [4, 6]], [4]]
+    expect: [3]
+# 10⁵ intervals that all contain every query, and 1,500 queries: the Brute force makes 1.5·10⁸ checks.
+large:
+  args: "[[[1, 9]] * 100000, [k % 9 + 1 for k in range(1500)]]"
+  expect: [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]
+---
+
+## Intuition
+
+Picture walking down a street from the lowest house number to the highest, stopping only at the houses you were asked about. Each interval is a delivery zone covering a stretch of the street. As you walk, every zone that has begun by the current house goes onto a pile, smallest zone on top. If the zone on top already ended behind you, throw it away for good, since you never walk back. The zone left on top is the smallest one covering this house.
+
+## Brute force
+
+For each query, check every interval and keep the smallest one that contains it.
+
+1. For each query `q`, start `best` at -1.
+2. For each interval `left`, `right` with `left` ≤ `q` ≤ `right`, compute its `size`.
+3. Keep the smallest `size` in `best`, and append `best` to `answer`.
+
+```python
+class Solution:
+    def minInterval(self, intervals: List[List[int]], queries: List[int]) -> List[int]:
+        answer = []
+        for q in queries:
+            best = -1
+            for left, right in intervals:
+                if left <= q <= right:
+                    size = right - left + 1
+                    if best == -1 or size < best:
+                        best = size
+            answer.append(best)
+        return answer
+```
+
+Trace for `intervals = [[1, 3], [2, 6], [4, 4]]`, `queries = [5, 1, 4]`:
+
+| q | intervals containing q | best |
+|---|---|---|
+| 5 | `[2, 6]` (size 5) | 5 |
+| 1 | `[1, 3]` (size 3) | 3 |
+| 4 | `[2, 6]` (size 5), `[4, 4]` (size 1) | 1 |
+
+The answer is `[5, 3, 1]`.
+
+**Complexity:** O(n · q) time for n intervals and q queries: every query checks every interval. O(1) extra space besides `answer`.
+
+**What's wasted:** each query re-checks every interval from scratch. Taken in increasing order, the queries only move right: an interval that has started stays started for every later query, and one that has ended stays useless. So each interval needs to join a pile once and leave it once.
+
+## Optimal
+
+Answer the queries from smallest to largest, keeping a min-heap of the intervals that have started, ordered by size, and lazily dropping those that have ended.
+
+1. Sort `intervals` by left end, and visit query indexes `k` in increasing order of `q = queries[k]`.
+2. Push each interval whose `left` is at most `q` onto `heap` as `(size, right)`.
+3. Pop from `heap` while the top's `right` is less than `q`.
+4. If `heap` is not empty, `answer[k]` is the top's size; otherwise it stays -1.
+
+```python
+class Solution:
+    def minInterval(self, intervals: List[List[int]], queries: List[int]) -> List[int]:
+        intervals.sort()
+        answer = [-1] * len(queries)
+        heap = []                                    # (size, right) of every interval that has started
+        i = 0
+        for k in sorted(range(len(queries)), key=lambda k: queries[k]):
+            q = queries[k]
+            while i < len(intervals) and intervals[i][0] <= q:
+                left, right = intervals[i]
+                heappush(heap, (right - left + 1, right))
+                i += 1
+            while heap and heap[0][1] < q:           # ended before q, so useless from now on
+                heappop(heap)
+            if heap:
+                answer[k] = heap[0][0]
+        return answer
+```
+
+Trace for `intervals = [[1, 3], [2, 6], [4, 4]]`, `queries = [5, 1, 4]`, so the queries are visited as 1, 4, 5:
+
+| q | k | pushed | popped | heap[0] | answer afterwards |
+|---|---|---|---|---|---|
+| 1 | 1 | `(3, 3)` | | `(3, 3)` | `[-1, 3, -1]` |
+| 4 | 2 | `(5, 6)`, `(1, 4)` | | `(1, 4)` | `[-1, 3, 1]` |
+| 5 | 0 | | `(1, 4)`, `(3, 3)` | `(5, 6)` | `[5, 3, 1]` |
+
+At `q = 4` the interval `[1, 3]` has already ended, but it isn't on top, so it stays in `heap` until it reaches the top at `q = 5`. It is thrown away then, never checked again.
+
+**Complexity:** O(n log n + q log q) time: sorting both lists, then each interval is pushed and popped at most once, at O(log n) each. O(n + q) extra space for `heap`, the sorted indexes and `answer`.

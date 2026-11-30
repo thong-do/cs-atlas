@@ -3,8 +3,8 @@ problem: permutation-in-string
 hook: "Slide a frame of fixed width; match letter tallies, not order."
 entry: checkInclusion
 harness: function
-# No large: at LeetCode's maximum (both strings 10,000 letters) the Brute force's sorts run at C speed and take
-# about 2 seconds, right at the limit, so no input separates the approaches reliably.
+# No large: the Brute force is slowest with s2 at 10,000 letters and s1 around 5,000, where its C-speed sorts
+# take about 2 seconds, right at the limit, so no input separates the approaches reliably.
 cases:
   - args: ["ab", "xbay"]
     expect: true

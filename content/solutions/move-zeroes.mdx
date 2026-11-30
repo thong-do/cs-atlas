@@ -4,8 +4,8 @@ hook: "Non-zeros step forward into line; the zeros drift to the back."
 entry: moveZeroes
 harness: function
 returns: inplace:0
-# No large: returns inplace:0 compares the whole list, and an expect long enough to make Brute force time out
-# would have to be written out in full here.
+# No large: LeetCode allows at most 10^4 values, where even the Brute force's worst case finishes in about
+# 1 second, so no valid input separates the approaches.
 cases:
   - args: [[0, 4, 0, 5]]
     expect: [4, 5, 0, 0]

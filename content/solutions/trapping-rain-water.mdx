@@ -16,6 +16,8 @@ cases:
     expect: 11
   - args: [[0, 2, 0, 4, 0, 2, 1, 3, 0]]
     expect: 8
+# The Brute force takes about 3 s on this large (n is capped at 2×10⁴, and its slices cost about n² whatever the
+# heights); if a fast runner WARNs here, it is this margin, not a wrong large.
 large:
   args: "[[10000] + [0] * 19998 + [10000]]"
   expect: 199980000

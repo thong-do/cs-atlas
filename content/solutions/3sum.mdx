@@ -18,8 +18,8 @@ cases:
   - args: [[3, -6, 3, -1, 2, -1, 4]]
     expect: [[-6, 2, 4], [-6, 3, 3], [-1, -1, 2]]
 large:
-  args: "[list(range(1, 2999)) + [-1, 0]]"
-  expect: [[-1, 0, 1]]
+  args: "[[4 * k + 1 for k in range(-1500, 1500)]]"   # all 1 mod 4, so no triple sums to 0
+  expect: []
 ---
 
 ## Intuition

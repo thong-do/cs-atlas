@@ -111,4 +111,4 @@ Trace for `s = "axxbab"`, `t = "ab"`:
 
 At `right = 4` the window covers `t` again, and the tail pinches in twice, past both `x`s, before dropping the `b` would break the cover.
 
-**Complexity:** O(n + m) time for n = len(s) and m = len(t): counting `t`, then `right` and `left` each move at most n times with O(1) average work. O(d) extra space for d different letters in `need` and `window` (at most 52 letters).
+**Complexity:** O(n + m) time for n = len(s) and m = len(t): counting `t`, then `right` and `left` each move at most n times with O(1) average work. O(d) extra space for `need`, plus at most 52 entries in `window`, which counts every letter of `s`: O(1) either way.

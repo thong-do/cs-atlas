@@ -1,0 +1,132 @@
+---
+problem: swap-nodes-in-pairs
+hook: "Recouple carriages two at a time; never repaint their numbers."
+entry: swapPairs
+harness: function
+args: [listnode]
+returns: listnode
+cases:
+  - args: [[1, 2, 3, 4]]
+    expect: [2, 1, 4, 3]
+  - args: [[]]
+    expect: []
+  - args: [[7]]
+    expect: [7]
+  - args: [[1, 2, 3]]
+    expect: [2, 1, 3]
+  - args: [[5, 5, 0, 9, 9]]
+    expect: [5, 5, 9, 0, 9]
+  - args: [[-1, 4]]
+    expect: [4, -1]
+# No large: the list has at most 100 nodes, and every approach is O(n) time.
+---
+
+## Intuition
+
+Think of a train whose carriages carry painted numbers. You are asked to swap each neighbouring pair of carriages, and repainting the numbers isn't allowed, so you have to uncouple and recouple. Working from the front, you unhook two carriages, couple them back in the opposite order, and attach the pair to whatever comes before it. Then you move on to the next two. A lone carriage at the end stays where it is.
+
+## Brute force
+
+Copy the nodes into an array, swap neighbours in the array, then relink the nodes in their new order.
+
+1. Walk the list and put every node into `nodes`.
+2. Swap `nodes[i]` and `nodes[i + 1]` for `i` = 0, 2, 4, and so on.
+3. Point each node's `next` at the node after it in `nodes`, and end the last one with `None`.
+
+```python
+class Solution:
+    def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        nodes = []
+        while head:
+            nodes.append(head)
+            head = head.next
+        for i in range(0, len(nodes) - 1, 2):
+            nodes[i], nodes[i + 1] = nodes[i + 1], nodes[i]
+        for i in range(len(nodes) - 1):
+            nodes[i].next = nodes[i + 1]
+        if not nodes:
+            return None
+        nodes[-1].next = None
+        return nodes[0]
+```
+
+Trace for the list `1 → 2 → 3 → 4`, writing each node by its value:
+
+| i | nodes afterwards |
+|---|---|
+| start | `[1, 2, 3, 4]` |
+| 0 | `[2, 1, 3, 4]` |
+| 2 | `[2, 1, 4, 3]` |
+
+Relinking in that order gives `2 → 1 → 4 → 3`.
+
+**Complexity:** O(n) time, three passes over n nodes. O(n) extra space for `nodes`.
+
+**What's wasted:** `nodes` holds every node at once, but swapping a pair only ever touches those two nodes and the node that follows them. The rest of the list is the same problem again, one pair shorter.
+
+## Better
+
+Swap the first two nodes, and let a recursive call return the rest of the list already swapped (recursion).
+
+1. If there are fewer than two nodes, return `head` as it is.
+2. Call the two nodes `first` and `second`.
+3. Point `first.next` at the swapped rest, which is the call on the node after `second`.
+4. Point `second.next` at `first`, and return `second` as the new front.
+
+```python
+class Solution:
+    def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        if head is None or head.next is None:
+            return head
+        first, second = head, head.next
+        first.next = self.swapPairs(second.next)    # trust the call: the rest comes back swapped
+        second.next = first
+        return second
+```
+
+Trace for `1 → 2 → 3 → 4`. The calls go down first, then each level finishes its own pair on the way back up:
+
+| depth | first | second | returns |
+|---|---|---|---|
+| 3 | | | `None`, nothing left |
+| 2 | 3 | 4 | `4 → 3` |
+| 1 | 1 | 2 | `2 → 1 → 4 → 3` |
+
+**Complexity:** O(n) time, constant work per pair. O(n) stack space: n/2 calls are waiting at the deepest point.
+
+**What's wasted:** every call sits on the stack only to hook its pair onto the result of the call below. If you work from the front and remember the node just before the current pair, you can hook each pair on straight away, with no waiting calls.
+
+## Optimal
+
+Walk the list once with a pointer `prev` to the node before the current pair, swapping the pair and reattaching it in place (iterative relinking with a dummy head).
+
+1. Put a `dummy` node in front of `head` and set `prev` to it.
+2. While two nodes follow `prev`, call them `first` and `second`.
+3. Relink so that `prev` → `second` → `first` → the node that came after `second`.
+4. Move `prev` to `first`, which is now the end of the swapped pair.
+
+```python
+class Solution:
+    def swapPairs(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        dummy = ListNode(0, head)       # gives the first pair a node before it, like every other pair
+        prev = dummy
+        while prev.next and prev.next.next:
+            first = prev.next
+            second = first.next
+            first.next = second.next
+            second.next = first
+            prev.next = second
+            prev = first
+        return dummy.next
+```
+
+Trace for `1 → 2 → 3 → 4`:
+
+| first | second | list afterwards | prev moves to |
+|---|---|---|---|
+| 1 | 2 | `2 → 1 → 3 → 4` | 1 |
+| 3 | 4 | `2 → 1 → 4 → 3` | 3 |
+
+After the second pair nothing follows `prev`, so the loop stops and `dummy.next`, the node 2, is returned.
+
+**Complexity:** O(n) time, constant work per pair. O(1) extra space: a dummy node and three pointers.

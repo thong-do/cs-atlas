@@ -40,7 +40,7 @@ test('a solution opens one step at a time', async ({ page }) => {
 })
 
 test('keyboard focus follows each opened step, never falling to the page', async ({ page }) => {
-  await page.goto('/exercises/3sum/')
+  await page.goto('/exercises/single-number/')
   const button = page.getByRole('region', { name: 'Solution' }).getByRole('button', { name: 'Show hint' })
   await button.focus()
   await page.keyboard.press('Enter')
@@ -81,11 +81,11 @@ test('Mark solved defaults to how far the learner looked', async ({ page }) => {
 })
 
 test('a problem without a solution file only has the hint', async ({ page }) => {
-  await page.goto('/exercises/3sum/')
+  await page.goto('/exercises/single-number/')
   const solution = page.getByRole('region', { name: 'Solution' })
   await solution.getByRole('button', { name: 'Show hint' }).click()
   await expect(solution.getByRole('heading', { name: 'Hint' })).toBeFocused()
-  await expect(page.getByText('Sort, fix one number, then two-pointer the rest; skip duplicates.')).toBeVisible()
+  await expect(page.getByText('Combining a number with itself cancels it out.')).toBeVisible()
   await expect(solution.getByRole('button')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Show intuition' })).toHaveCount(0)
 })
@@ -95,7 +95,7 @@ test('the review card shows the hook after Reveal, only when there is one', asyn
   const day1 = await context.newPage()
   await day1.clock.install({ time: new Date('2026-10-03T09:00:00') })
   await markSolved(day1, 'two-sum', 'Store value → index; look up target − x first.')
-  await markSolved(day1, '3sum', 'Sort, fix one, two-pointer the rest.')
+  await markSolved(day1, 'single-number', 'XOR everything; the pairs cancel.')
   await day1.close()
 
   const later = await context.newPage()
@@ -103,13 +103,13 @@ test('the review card shows the hook after Reveal, only when there is one', asyn
   await later.goto('/')
   const card = (title: string) => later.locator('article').filter({ has: later.getByRole('heading', { name: title, exact: true }) })
   await expect(card('Two Sum')).toBeVisible()
-  await expect(card('3Sum')).toBeVisible()
+  await expect(card('Single Number')).toBeVisible()
   await expect(later.getByText('Remember it:')).toHaveCount(0)
 
   await card('Two Sum').getByRole('button', { name: 'Reveal' }).click()
   await expect(card('Two Sum').getByText(`Remember it: ${HOOK}`)).toBeVisible()
-  await card('3Sum').getByRole('button', { name: 'Reveal' }).click()
-  await expect(card('3Sum').getByRole('button', { name: 'Good', exact: true })).toBeVisible()
-  await expect(card('3Sum').getByText('Remember it:')).toHaveCount(0)
+  await card('Single Number').getByRole('button', { name: 'Reveal' }).click()
+  await expect(card('Single Number').getByRole('button', { name: 'Good', exact: true })).toBeVisible()
+  await expect(card('Single Number').getByText('Remember it:')).toHaveCount(0)
   await context.close()
 })

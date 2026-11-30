@@ -1,0 +1,140 @@
+---
+problem: word-search-ii
+hook: "Walk the grid once, holding the trie; snip branches already found."
+entry: findWords
+harness: function
+compare: unordered
+cases:
+  - args: [[["c", "a", "t"]], ["cat", "at", "car"]]
+    expect: ["cat", "at"]
+  - args: [[["a", "a"]], ["a"]]
+    expect: ["a"]
+  - args: [[["a", "b"]], ["aba"]]
+    expect: []
+  - args: [[["a", "x", "a"]], ["a", "abc"]]
+    expect: ["a"]
+  - args: [[["z"]], ["a", "z", "zz"]]
+    expect: ["z"]
+  - args: [[["s", "e", "e"]], ["se", "see", "sea"]]
+    expect: ["se", "see"]
+  - args: [[["a", "b"], ["c", "d"]], ["abdc", "acdb", "abcd", "ab", "dcab"]]
+    expect: ["abdc", "acdb", "ab", "dcab"]
+  - args: [[["g", "o", "d"], ["a", "t", "e"], ["m", "e", "s"]], ["goat", "gate", "mate", "date", "toes", "tag", "get"]]
+    expect: ["gate", "mate", "tag"]
+large:
+  # A 12 x 12 board of "a" and 30,000 words: 29,999 start with "aaa" and then leave the board, plus ten a's.
+  args: "[[['a'] * 12 for _ in range(12)], ['aaa' + ''.join(t) for t in islice(product('bcdefghijklmnopqrstuvwxyz', repeat=7), 29999)] + ['a' * 10]]"
+  expect: ["aaaaaaaaaa"]
+---
+
+## Intuition
+
+Imagine hunting for a long list of words in a letter grid. Hunting each word on its own means tracing "cat" from every square, then tracing "car" from every square again, retracing the same c and a each time. Instead, file the words in a letter tree first, so all words with the same start share one path. Then trace the grid just once: from each square, keep moving to neighbouring squares only while the letters spelled so far are still the start of some word, and call out each word as you complete it.
+
+## Brute force
+
+Search the grid for each word separately, using the Word Search backtracking from every cell.
+
+1. For each word, try `trace` from every cell `(r, c)`.
+2. `trace` fails off the grid or when the cell's letter isn't `word[i]`.
+3. Otherwise it marks the cell `#`, tries the four neighbours for `word[i + 1]`, and unmarks it.
+4. Keep the word if any start succeeds.
+
+```python
+class Solution:
+    def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+        rows, cols = len(board), len(board[0])
+
+        def trace(r: int, c: int, word: str, i: int) -> bool:
+            if i == len(word):
+                return True
+            if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                return False
+            board[r][c] = "#"                 # used on this path
+            found = any(trace(r + dr, c + dc, word, i + 1)
+                        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            board[r][c] = word[i]             # free it again on the way back
+            return found
+
+        return [w for w in words
+                if any(trace(r, c, w, 0) for r in range(rows) for c in range(cols))]
+```
+
+Trace for `board = [["c", "a", "t"]]`, `words = ["cat", "at", "car"]`:
+
+| word | start (r, c) | found? |
+|---|---|---|
+| `cat` | (0, 0) | yes |
+| `at` | (0, 0) | no |
+| `at` | (0, 1) | yes |
+| `car` | (0, 0) | no: c, a, then t ≠ r |
+| `car` | (0, 1), (0, 2) | no |
+
+**Complexity:** O(W · m · n · 4 · 3^(L − 1)) time in the worst case for W words of up to L letters on an m × n board: each word starts from every cell, and a path can branch 4 ways at the start and 3 ways after. O(L) extra space for the recursion.
+
+**What's wasted:** each word walks the grid on its own, so words with a common start repeat the same steps. `car` walks c, a again from (0, 0), the path `cat` already walked. Following all the words at once along a shared path removes that repetition.
+
+## Optimal
+
+Put all the words in a trie, then walk the grid once from every cell, moving only while the path spells a trie prefix (backtracking guided by the trie).
+
+1. Insert every word into a trie, storing the word on the node where it ends.
+2. `walk(r, c, parent)` stops if the cell's letter has no child under `parent`.
+3. If the child `node` holds a word, add it to `found` and clear it, so it is reported once.
+4. Mark the cell `#`, walk the four neighbours with `node`, then restore the letter.
+5. If `node` has no children left, delete it from `parent`, so later walks skip it.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = None              # the word that ends here, until it is found
+
+
+class Solution:
+    def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+        root = TrieNode()
+        for w in words:
+            node = root
+            for ch in w:
+                node = node.children.setdefault(ch, TrieNode())
+            node.word = w
+        rows, cols = len(board), len(board[0])
+        found = []
+
+        def walk(r: int, c: int, parent: TrieNode) -> None:
+            ch = board[r][c]
+            node = parent.children.get(ch)        # "#" is never a child, so used cells stop here
+            if node is None:
+                return
+            if node.word is not None:
+                found.append(node.word)
+                node.word = None
+            board[r][c] = "#"
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= nr < rows and 0 <= nc < cols:
+                    walk(nr, nc, node)
+            board[r][c] = ch
+            if not node.children:
+                del parent.children[ch]           # nothing left to find below: cut the branch
+
+        for r in range(rows):
+            for c in range(cols):
+                walk(r, c, root)
+        return found
+```
+
+Trace for `board = [["c", "a", "t"]]`, `words = ["cat", "at", "car"]`. Steps back onto a `#` cell stop at once and are left out:
+
+| cell | letter | node | event | found |
+|---|---|---|---|---|
+| (0, 0) | c | `c` | | `[]` |
+| (0, 1) | a | `ca` | | `[]` |
+| (0, 2) | t | `cat` | word; cut `cat` | `[cat]` |
+| (0, 1) | a | `a` | | `[cat]` |
+| (0, 2) | t | `at` | word; cut `at`, then `a` | `[cat, at]` |
+| (0, 2) | t | none | stop | `[cat, at]` |
+
+`cat` and `car` share the walk through c and a, so `car` costs nothing extra; after the walk from (0, 1), the `a` branch is empty and is cut too.
+
+**Complexity:** O(S + m · n · 4 · 3^(L − 1)) time in the worst case, with each dictionary step O(1) on average, where S is the total number of letters in the words: building the trie takes one step per letter, and each cell starts at most 4 · 3^(L − 1) paths, however many words share them. O(S) extra space for the trie, plus O(L) for the recursion.

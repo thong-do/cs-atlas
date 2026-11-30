@@ -1,0 +1,118 @@
+---
+problem: implement-trie-prefix-tree
+hook: "Same start, same road; plant a flag where each word finishes."
+entry: Trie
+harness: class
+cases:
+  - ops: [Trie, insert, insert, search, startsWith, search, search]
+    args: [[], ["car"], ["cat"], ["ca"], ["ca"], ["cat"], ["cart"]]
+    expect: [null, null, null, false, true, true, false]
+  - ops: [Trie, insert, search, startsWith, insert, search]
+    args: [[], ["apple"], ["app"], ["app"], ["app"], ["app"]]
+    expect: [null, null, false, true, null, true]
+  - ops: [Trie, search, startsWith]
+    args: [[], ["a"], ["a"]]
+    expect: [null, false, false]
+  - ops: [Trie, insert, search, startsWith, startsWith, search]
+    args: [[], ["a"], ["a"], ["a"], ["ab"], ["ab"]]
+    expect: [null, null, true, true, false, false]
+  - ops: [Trie, insert, insert, search, search, startsWith, startsWith]
+    args: [[], ["ab"], ["ab"], ["ab"], ["b"], ["b"], ["abc"]]
+    expect: [null, null, null, true, false, false, false]
+---
+
+## Intuition
+
+Think of a road map where every road is one letter long. To store "car", you drive c, then a, then r from the starting square, building any road that isn't there yet, and plant a flag where you stop. Storing "cat" afterwards reuses the c and a roads and only builds the last one. Asking "is 'ca' a word?" means driving c-a and looking for a flag; asking "does anything start with 'ca'?" only needs the roads to exist.
+
+## Brute force
+
+Keep the words in a set; answer `search` with a set lookup and `startsWith` by testing every stored word.
+
+1. `insert` adds `word` to the set `words`.
+2. `search` checks whether `word` is in `words`.
+3. `startsWith` checks each stored `w` until one starts with `prefix`.
+
+```python
+class Trie:
+    def __init__(self):
+        self.words = set()
+
+    def insert(self, word: str) -> None:
+        self.words.add(word)
+
+    def search(self, word: str) -> bool:
+        return word in self.words
+
+    def startsWith(self, prefix: str) -> bool:
+        return any(w.startswith(prefix) for w in self.words)   # looks at every word
+```
+
+Trace for insert `car`, insert `cat`, search `ca`, startsWith `ca`:
+
+| op | words afterwards | returns |
+|---|---|---|
+| insert `car` | `{car}` | |
+| insert `cat` | `{car, cat}` | |
+| search `ca` | `{car, cat}` | false: not in the set |
+| startsWith `ca` | `{car, cat}` | true: `car` starts with `ca` |
+
+**Complexity:** `insert` and `search` take O(L) time on average for a word of L letters (hashing it). `startsWith` takes O(n · P) time for n stored words and a prefix of P letters, when no word matches. O(S) space for S stored letters.
+
+**What's wasted:** each `startsWith` compares the prefix against every word again, including the many words that differ at the very first letter. Words with the same start could be stored along the same path, so one walk of the prefix answers for all of them.
+
+## Optimal
+
+Store the words in a trie: each node maps a letter to the next node and marks whether a word ends there.
+
+1. `insert` walks the letters from `root`, creating missing children, and sets `is_word` at the end.
+2. `_walk` follows the letters of `s` and returns the last node, or `None` if a letter is missing.
+3. `search` is true when `_walk` reaches a node with `is_word` set.
+4. `startsWith` is true when `_walk` reaches any node at all.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}            # letter -> TrieNode
+        self.is_word = False
+
+
+class Trie:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def insert(self, word: str) -> None:
+        node = self.root
+        for ch in word:
+            node = node.children.setdefault(ch, TrieNode())
+        node.is_word = True
+
+    def _walk(self, s: str) -> Optional[TrieNode]:
+        node = self.root
+        for ch in s:
+            node = node.children.get(ch)
+            if node is None:
+                return None
+        return node
+
+    def search(self, word: str) -> bool:
+        node = self._walk(word)
+        return node is not None and node.is_word
+
+    def startsWith(self, prefix: str) -> bool:
+        return self._walk(prefix) is not None
+```
+
+Trace for insert `car`, insert `cat`, search `ca`, startsWith `ca`, search `cart`:
+
+| op | nodes walked | new nodes | returns |
+|---|---|---|---|
+| insert `car` | c, a, r | 3 | |
+| insert `cat` | c, a, t | 1 (t) | |
+| search `ca` | c, a | 0 | false: `is_word` not set at a |
+| startsWith `ca` | c, a | 0 | true: the node exists |
+| search `cart` | c, a, r, then no t | 0 | false: `_walk` gives `None` |
+
+`cat` reuses the c and a nodes that `car` built. "ca" is a path in the trie but no flag was set there, which is exactly the difference between `search` and `startsWith`.
+
+**Complexity:** O(L) time on average per operation, for a word or prefix of L letters: one dictionary step per letter, however many words are stored. O(S) space for the nodes, where S is the total number of letters inserted; shared prefixes are stored once.

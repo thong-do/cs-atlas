@@ -1,0 +1,124 @@
+---
+problem: rotting-oranges
+hook: "Start every rotten orange's clock at once; each ring is a minute."
+entry: orangesRotting
+harness: function
+cases:
+  - args: [[[2, 1, 1], [0, 1, 0], [1, 1, 2]]]
+    expect: 2
+  - args: [[[0, 2]]]
+    expect: 0
+  - args: [[[0]]]
+    expect: 0
+  - args: [[[1]]]
+    expect: -1
+  - args: [[[2, 0, 1]]]
+    expect: -1
+  - args: [[[1, 2, 1, 1, 1]]]
+    expect: 3
+  - args: [[[2, 1], [1, 1]]]
+    expect: 2
+  - args: [[[2, 2], [1, 1], [0, 1]]]
+    expect: 2
+# No large: LeetCode allows at most 10 × 10 cells, too few for the Brute force's O((m · n)²) to matter.
+---
+
+## Intuition
+
+Picture a crate of oranges where rot spreads each minute to the fresh oranges right next to a rotten one, up, down, left or right. All the rotten oranges spread at the same time, so the rot moves outward from every one of them at once, in rings, one ring per minute. Count the rings until no fresh orange is touched. If some fresh orange is walled off by empty cells, the rot never reaches it, and the answer is -1.
+
+## Brute force
+
+Simulate minute by minute: each minute, scan the whole crate for fresh oranges next to a rotten one, rot them all together, and stop when a minute rots nothing.
+
+1. Scan every cell; collect in `to_rot` each fresh orange with a rotten neighbour.
+2. If `to_rot` is empty, stop; otherwise rot them all and add one to `minutes`.
+3. Repeat from step 1.
+4. Return -1 if a fresh orange is left, else `minutes`.
+
+```python
+class Solution:
+    def orangesRotting(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        minutes = 0
+        while True:
+            to_rot = []                             # rot these together, after the scan
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] != 1:
+                        continue
+                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 2:
+                            to_rot.append((r, c))
+                            break
+            if not to_rot:
+                break
+            for r, c in to_rot:
+                grid[r][c] = 2
+            minutes += 1
+        if any(1 in row for row in grid):
+            return -1
+        return minutes
+```
+
+Trace for `grid = [[2, 1, 1], [0, 1, 0], [1, 1, 2]]`, cells written as (row, column):
+
+| minute | to_rot |
+|---|---|
+| 1 | (0, 1), (2, 1) |
+| 2 | (0, 2), (1, 1), (2, 0) |
+| 3 | none: stop |
+
+No fresh orange is left, so the answer is 2.
+
+**Complexity:** O((m · n)²) time for an m × n crate in the worst case: each minute scans every cell, and there can be O(m · n) minutes when the rot has to snake through the crate. O(m · n) extra space for `to_rot`.
+
+**What's wasted:** every minute rescans the whole crate, including oranges that have long been rotten and fresh ones the rot is nowhere near. Only the neighbours of the oranges that rotted in the last minute can rot in the next, so a queue of those is all you need.
+
+## Optimal
+
+Run one breadth-first search from all the rotten oranges together, one level per minute, counting the fresh oranges as they rot.
+
+1. Put every rotten orange in `queue` and count the `fresh` ones.
+2. While `queue` is not empty and `fresh` is above 0, process exactly the oranges now in `queue`.
+3. Rot each fresh neighbour, lower `fresh` and add it to `queue`; then add one to `minutes`.
+4. Return `minutes` if `fresh` is 0, else -1.
+
+```python
+class Solution:
+    def orangesRotting(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        queue = deque()
+        fresh = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 2:
+                    queue.append((r, c))            # every source starts at minute 0
+                elif grid[r][c] == 1:
+                    fresh += 1
+        minutes = 0
+        while queue and fresh:                      # stop once nothing is left to rot
+            for _ in range(len(queue)):             # exactly this minute's ring
+                r, c = queue.popleft()
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                        grid[nr][nc] = 2
+                        fresh -= 1
+                        queue.append((nr, nc))
+            minutes += 1
+        return minutes if fresh == 0 else -1
+```
+
+Trace for the same grid:
+
+| minute | queue afterwards | fresh |
+|---|---|---|
+| start | (0, 0), (2, 2) | 5 |
+| 1 | (0, 1), (2, 1) | 3 |
+| 2 | (1, 1), (0, 2), (2, 0) | 0 |
+
+`fresh` reaches 0, so the loop stops at 2 minutes without spending a third on the last ring, which has nothing left to rot.
+
+**Complexity:** O(m · n) time: each orange joins `queue` at most once and checks four neighbours. O(m · n) extra space for `queue` in the worst case.

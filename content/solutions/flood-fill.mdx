@@ -1,0 +1,122 @@
+---
+problem: flood-fill
+hook: "Paint spreads only from wet paint: queue the edge, not the canvas."
+entry: floodFill
+harness: function
+cases:
+  - args: [[[1, 1, 0], [0, 1, 1], [1, 0, 1]], 2, 2, 2]
+    expect: [[2, 2, 0], [0, 2, 2], [1, 0, 2]]
+  - args: [[[0, 0], [0, 0]], 0, 0, 0]
+    expect: [[0, 0], [0, 0]]
+  - args: [[[5]], 0, 0, 9]
+    expect: [[9]]
+  - args: [[[1, 2, 1], [2, 1, 2], [1, 2, 1]], 1, 1, 3]
+    expect: [[1, 2, 1], [2, 3, 2], [1, 2, 1]]
+  - args: [[[3, 3, 3], [3, 4, 3], [3, 3, 3]], 0, 0, 4]
+    expect: [[4, 4, 4], [4, 4, 4], [4, 4, 4]]
+  - args: [[[7, 7, 1, 7]], 0, 3, 0]
+    expect: [[7, 7, 1, 0]]
+  - args: [[[1], [1], [0], [1]], 0, 0, 6]
+    expect: [[6], [6], [0], [1]]
+# No large: LeetCode allows at most 50 × 50 pixels. The slowest image I built, a snake-shaped corridor that
+# makes the Brute force sweep about 690 times, takes it about 0.13 s.
+---
+
+## Intuition
+
+Think of tipping paint onto one pixel of a picture. The paint runs into each neighbouring pixel, up, down, left or right, that had the same colour as the starting one, and from there into their neighbours, and stops at any other colour. Only freshly painted pixels can pass the paint on, so you only need to watch the edge of the wet area, not the whole picture. When the edge has nowhere left to go, the fill is done.
+
+## Brute force
+
+Sweep the whole picture again and again, marking every pixel of the old colour that touches a marked pixel, until a sweep marks nothing; then paint the marked pixels.
+
+1. Let `old` be the starting pixel's colour; if it already equals `color`, return `image` unchanged.
+2. Mark the starting pixel in `filled`.
+3. Sweep every pixel: mark it if it has colour `old` and a marked neighbour, until a sweep changes nothing.
+4. Paint every marked pixel with `color`.
+
+```python
+class Solution:
+    def floodFill(self, image: List[List[int]], sr: int, sc: int, color: int) -> List[List[int]]:
+        old = image[sr][sc]
+        if old == color:
+            return image
+        rows, cols = len(image), len(image[0])
+        filled = [[False] * cols for _ in range(rows)]
+        filled[sr][sc] = True
+        changed = True
+        while changed:                              # one sweep of the whole picture per pass
+            changed = False
+            for r in range(rows):
+                for c in range(cols):
+                    if filled[r][c] or image[r][c] != old:
+                        continue
+                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and filled[nr][nc]:
+                            filled[r][c] = True
+                            changed = True
+                            break
+        for r in range(rows):
+            for c in range(cols):
+                if filled[r][c]:
+                    image[r][c] = color
+        return image
+```
+
+Trace for `image = [[1, 1, 0], [0, 1, 1], [1, 0, 1]]`, `sr = 2`, `sc = 2`, `color = 2`, pixels written as (row, column):
+
+| sweep | newly marked |
+|---|---|
+| 1 | (1, 2) |
+| 2 | (1, 1) |
+| 3 | (0, 1) |
+| 4 | (0, 0) |
+| 5 | none: stop |
+
+Each sweep marks one pixel, because the path of 1s runs up and to the left, against the order of the sweep. The 1 at (2, 0) touches no marked pixel and keeps its colour. The result is `[[2, 2, 0], [0, 2, 2], [1, 0, 2]]`.
+
+**Complexity:** O((m · n)²) time for an m × n picture in the worst case: each sweep checks every pixel, and a sweep may mark only one. O(m · n) extra space for `filled`.
+
+**What's wasted:** every sweep re-checks all nine pixels, though only the neighbours of the pixel marked in the previous sweep could change. Keeping just those freshly painted pixels in a queue means each pixel is looked at a constant number of times.
+
+## Optimal
+
+Spread outward from the start with a queue (breadth-first search), painting each pixel the moment it joins the queue, so the new colour also marks it as visited.
+
+1. Let `old` be the starting pixel's colour; if it already equals `color`, return `image` unchanged.
+2. Paint the starting pixel and put it in `queue`.
+3. Take a pixel from `queue`; paint each neighbour of colour `old` and add it to `queue`.
+4. When `queue` is empty, return `image`.
+
+```python
+class Solution:
+    def floodFill(self, image: List[List[int]], sr: int, sc: int, color: int) -> List[List[int]]:
+        old = image[sr][sc]
+        if old == color:
+            return image                            # nothing to do, and painting would never stop
+        rows, cols = len(image), len(image[0])
+        image[sr][sc] = color
+        queue = deque([(sr, sc)])
+        while queue:
+            r, c = queue.popleft()
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == old:
+                    image[nr][nc] = color           # painted means visited
+                    queue.append((nr, nc))
+        return image
+```
+
+Trace for the same input:
+
+| taken | painted | queue afterwards |
+|---|---|---|
+| start | (2, 2) | (2, 2) |
+| (2, 2) | (1, 2) | (1, 2) |
+| (1, 2) | (1, 1) | (1, 1) |
+| (1, 1) | (0, 1) | (0, 1) |
+| (0, 1) | (0, 0) | (0, 0) |
+| (0, 0) | none | empty |
+
+**Complexity:** O(m · n) time: each pixel is painted and queued at most once and checks four neighbours. O(m · n) extra space for `queue` in the worst case.

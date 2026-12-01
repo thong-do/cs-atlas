@@ -1,0 +1,105 @@
+---
+problem: largest-number
+hook: "Glue the pair both ways; the bigger result decides who leads."
+entry: largestNumber
+harness: function
+cases:
+  - args: [[30, 3, 9]]
+    expect: "9330"
+  - args: [[10, 2]]
+    expect: "210"
+  - args: [[0, 0]]
+    expect: "0"
+  - args: [[1]]
+    expect: "1"
+  - args: [[432, 43243]]
+    expect: "43243432"
+  - args: [[0, 5, 50, 56]]
+    expect: "565500"
+  - args: [[121, 12]]
+    expect: "12121"
+large:
+  args: "[[0] * 100]"
+  expect: "0"
+---
+
+## Intuition
+
+Picture a row of cards, each with a number written on it, that you lay side by side to read as one big number. For any two cards next to each other, you can try them both ways round and keep whichever reads bigger: 3 then 30 gives 330, which beats 303. If every neighbouring pair is in its better order, no swap can improve the row, so you can just sort the cards by that pairwise rule. One catch: if every card is 0, the row reads 000, which should be written as a single 0.
+
+## Brute force
+
+Try every order of the numbers, glue each one into a string, and keep the biggest.
+
+1. Turn every number into a string, giving `words`.
+2. For each `arrangement` of `words`, glue it into one string.
+3. Keep the biggest as `best`; every glued string has the same length, so string order equals numeric order.
+4. Return `"0"` if `best` starts with 0, since then every number was 0, and `best` otherwise.
+
+```python
+from itertools import permutations
+
+
+class Solution:
+    def largestNumber(self, nums: List[int]) -> str:
+        words = [str(x) for x in nums]
+        best = max("".join(arrangement) for arrangement in permutations(words))
+        return "0" if best[0] == "0" else best
+```
+
+Trace for `nums = [30, 3, 9]`:
+
+| arrangement | glued |
+|---|---|
+| 30, 3, 9 | `3039` |
+| 30, 9, 3 | `3093` |
+| 3, 30, 9 | `3309` |
+| 3, 9, 30 | `3930` |
+| 9, 30, 3 | `9303` |
+| 9, 3, 30 | `9330` |
+
+The biggest is `best = "9330"`.
+
+**Complexity:** O(n! · n · L) time, where L is the most digits in a number (10 here): n! arrangements, each glued from n strings. O(n · L) space for one glued string at a time, since `max` reads the arrangements one by one. With up to 100 numbers, 100! arrangements will never finish.
+
+**What's wasted:** the arrangements differ from each other by swapping numbers around, yet each glued string is built and compared in full. Whether 3 should come before 30 doesn't depend on the other numbers at all, so that one decision can be made once, just by gluing those two both ways.
+
+## Optimal
+
+Sort the strings with a rule that puts `a` before `b` when `a + b` glues into a bigger string than `b + a`, then join them (custom-order sort).
+
+1. Turn every number into a string, giving `words`.
+2. Define `order(a, b)`: `a` goes first if `a + b` is bigger than `b + a`.
+3. Sort `words` with `order`, using `cmp_to_key`, and join them into `result`.
+4. Return `"0"` if `result` starts with 0, and `result` otherwise.
+
+```python
+from functools import cmp_to_key
+
+
+class Solution:
+    def largestNumber(self, nums: List[int]) -> str:
+        words = [str(x) for x in nums]
+
+        def order(a: str, b: str) -> int:
+            if a + b > b + a:
+                return -1               # a goes first
+            if a + b < b + a:
+                return 1                # b goes first
+            return 0
+
+        words.sort(key=cmp_to_key(order))
+        result = "".join(words)
+        return "0" if result[0] == "0" else result     # all zeros
+```
+
+Trace for `nums = [30, 3, 9]`. Python's sort asks for these two comparisons:
+
+| a | b | a + b | b + a | goes first |
+|---|---|---|---|---|
+| 3 | 30 | `330` | `303` | 3 |
+| 9 | 3 | `93` | `39` | 9 |
+
+So `words` becomes `["9", "3", "30"]` and `result = "9330"`. The rule is consistent across many numbers because comparing `a + b` with `b + a` gives the same answer as comparing `a` repeated forever with `b` repeated forever, which is an ordinary string order.
+
+**Complexity:** O(n log n · L) time: O(n log n) comparisons, and each glues two strings of up to 2L characters. O(n · L) space for `words` and `result`.

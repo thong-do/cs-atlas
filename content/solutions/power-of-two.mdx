@@ -1,0 +1,86 @@
+---
+problem: power-of-two
+hook: "One lit bit: n & (n-1) turns it off, leaving zero."
+entry: isPowerOfTwo
+harness: function
+cases:
+  - args: [1]
+    expect: true
+  - args: [16]
+    expect: true
+  - args: [12]
+    expect: false
+  - args: [0]
+    expect: false
+  - args: [-16]
+    expect: false
+  - args: [1073741824]
+    expect: true
+  - args: [2147483647]
+    expect: false
+# No large: the Brute force makes at most 31 calls on LeetCode's 32-bit inputs, so no input can separate it.
+---
+
+## Intuition
+
+Imagine a pile of n sweets that you split into two equal halves, then split one half again, and so on. If every split comes out even all the way down to a single sweet, n is a power of two; the first odd pile, or a pile of nothing, means it isn't. Written in binary, a power of two is a single 1 followed by zeros, so you can also tell at a glance by counting the 1s.
+
+## Brute force
+
+Settle the easy cases directly, and for an even number ask the same question about its half (recursion).
+
+1. If `n` is 1, return `True`.
+2. If `n` is below 1 or odd, return `False`.
+3. Otherwise return the answer for `n // 2`.
+
+```python
+class Solution:
+    def isPowerOfTwo(self, n: int) -> bool:
+        if n == 1:
+            return True
+        if n < 1 or n % 2 == 1:
+            return False
+        return self.isPowerOfTwo(n // 2)
+```
+
+Trace for `n = 12` and `n = 8`, one row per call:
+
+| n | case | returns |
+|---|---|---|
+| 12 | even | answer for 6 |
+| 6 | even | answer for 3 |
+| 3 | odd | `False` |
+| 8 | even | answer for 4 |
+| 4 | even | answer for 2 |
+| 2 | even | answer for 1 |
+| 1 | is 1 | `True` |
+
+**Complexity:** O(log n) time, one call per halving. O(log n) stack space, since every call waits for the one below it: at most 31 calls for a 32-bit `n`.
+
+**What's wasted:** each halving just strips one trailing 0 bit, so the calls walk across the zeros one at a time only to learn whether a single 1 bit is left. The binary form can be checked for "exactly one 1 bit" in one step.
+
+## Optimal
+
+A positive `n` is a power of two exactly when it has one 1 bit, and `n & (n - 1)` clears the lowest 1 bit, so the result is 0 only in that case (bit manipulation).
+
+1. Return `False` unless `n` is positive.
+2. Compute `n & (n - 1)`, which switches off the lowest 1 bit of `n`.
+3. Return whether that leaves 0.
+
+```python
+class Solution:
+    def isPowerOfTwo(self, n: int) -> bool:
+        return n > 0 and n & (n - 1) == 0
+```
+
+Trace:
+
+| n | n in binary | n - 1 in binary | n & (n - 1) |
+|---|---|---|---|
+| 8 | `1000` | `0111` | 0, so `True` |
+| 12 | `1100` | `1011` | 8, so `False` |
+| 1 | `1` | `0` | 0, so `True` |
+
+Subtracting 1 turns the lowest 1 bit into 0 and every 0 below it into 1, so the AND wipes out exactly that bit. `n = 0` also gives `0 & -1 = 0`, which is why `n > 0` is checked first.
+
+**Complexity:** O(1) time and O(1) space: one comparison, one subtraction and one AND.

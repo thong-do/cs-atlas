@@ -1,0 +1,132 @@
+---
+problem: design-twitter
+hook: "Friends wait with their newest post; take the freshest, call their next."
+entry: Twitter
+harness: class
+cases:
+  - ops: [Twitter, postTweet, postTweet, postTweet, getNewsFeed, follow, getNewsFeed, unfollow, getNewsFeed]
+    args: [[], [1, 5], [2, 6], [1, 7], [1], [1, 2], [1], [1, 2], [1]]
+    expect: [null, null, null, null, [7, 5], null, [7, 6, 5], null, [7, 5]]
+  - ops: [Twitter, getNewsFeed, follow, getNewsFeed]
+    args: [[], [3], [3, 4], [3]]
+    expect: [null, [], null, []]
+  - ops: [Twitter, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, postTweet, getNewsFeed]
+    args: [[], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [1, 9], [1, 10], [1, 11], [1]]
+    expect: [null, null, null, null, null, null, null, null, null, null, null, null, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]]
+  - ops: [Twitter, postTweet, postTweet, follow, getNewsFeed, getNewsFeed]
+    args: [[], [1, 100], [2, 3], [1, 2], [1], [2]]
+    expect: [null, null, null, null, [3, 100], [3]]
+  - ops: [Twitter, postTweet, follow, follow, unfollow, getNewsFeed, postTweet, getNewsFeed]
+    args: [[], [2, 8], [1, 2], [1, 2], [1, 3], [1], [1, 9], [1]]
+    expect: [null, null, null, null, null, [8], null, [9, 8]]
+  - ops: [Twitter, postTweet, postTweet, postTweet, postTweet, follow, follow, getNewsFeed, unfollow, getNewsFeed]
+    args: [[], [2, 20], [3, 30], [1, 10], [2, 21], [1, 2], [1, 3], [1], [1, 3], [1]]
+    expect: [null, null, null, null, null, null, null, [21, 10, 30, 20], null, [21, 10, 20]]
+---
+
+## Intuition
+
+Picture a reception desk where each friend you follow, and you yourself, keeps a stack of posts with the newest on top. To build your feed, ask everyone to stand at the door holding only their newest post. Take the freshest post on offer; the person who gave it steps up with their next newest, and everyone else keeps waiting with theirs. After ten picks, or when nobody has anything left, the feed is done. You never touch any post older than the ten you show.
+
+## Brute force
+
+Keep one list of all tweets in posting order, and build a feed by reading it backwards, keeping tweets by the user or anyone they follow.
+
+1. `postTweet` appends `(userId, tweetId)` to `tweets`; `follow` and `unfollow` edit `follows[followerId]`.
+2. `getNewsFeed` reads `tweets` from newest to oldest.
+3. It keeps a tweet if its `author` is the user or in their `follows`.
+4. It stops once `feed` holds 10 tweets.
+
+```python
+class Twitter:
+    def __init__(self):
+        self.tweets = []                      # (userId, tweetId), oldest first, for everyone
+        self.follows = defaultdict(set)
+
+    def postTweet(self, userId: int, tweetId: int) -> None:
+        self.tweets.append((userId, tweetId))
+
+    def getNewsFeed(self, userId: int) -> List[int]:
+        feed = []
+        for author, tweet_id in reversed(self.tweets):
+            if author == userId or author in self.follows[userId]:
+                feed.append(tweet_id)
+                if len(feed) == 10:
+                    break
+        return feed
+
+    def follow(self, followerId: int, followeeId: int) -> None:
+        self.follows[followerId].add(followeeId)
+
+    def unfollow(self, followerId: int, followeeId: int) -> None:
+        self.follows[followerId].discard(followeeId)
+```
+
+Trace for user 1 posting 5, user 3 posting 9, user 2 posting 6, user 1 posting 7, user 1 following 2, then `getNewsFeed(1)`:
+
+| author | tweet_id | kept? | feed afterwards |
+|---|---|---|---|
+| 1 | 7 | yes, own | `[7]` |
+| 2 | 6 | yes, followed | `[7, 6]` |
+| 3 | 9 | no | `[7, 6]` |
+| 1 | 5 | yes, own | `[7, 6, 5]` |
+
+**Complexity:** `postTweet`, `follow` and `unfollow` are O(1) time on average. `getNewsFeed` is O(T) time for T tweets in total, since a user who follows nobody active may need the whole list read. O(T + F) space for T tweets and F follow links.
+
+**What's wasted:** the feed reads through tweets by strangers, such as user 3's, just to skip them, and in the worst case reads every tweet ever posted. The only candidates are the user's own posts and their followees' posts, and each of those lists is already in time order.
+
+## Optimal
+
+Keep each user's tweets in time order, and build a feed by merging the followees' lists from their newest ends with a max-heap (a k-way merge).
+
+1. `postTweet` appends `(time, tweetId)` to `tweets[userId]` and advances the clock `time`.
+2. `getNewsFeed` puts each relevant user's newest tweet in `heap`, keyed by `-time`.
+3. Pop the newest tweet into `feed`; push that user's next older tweet, at index `i - 1`.
+4. Stop when `feed` holds 10 tweets or `heap` is empty.
+
+```python
+class Twitter:
+    def __init__(self):
+        self.time = 0
+        self.tweets = defaultdict(list)       # userId -> [(time, tweetId)], oldest first
+        self.follows = defaultdict(set)
+
+    def postTweet(self, userId: int, tweetId: int) -> None:
+        self.tweets[userId].append((self.time, tweetId))
+        self.time += 1
+
+    def getNewsFeed(self, userId: int) -> List[int]:
+        heap = []
+        for u in self.follows[userId] | {userId}:
+            if self.tweets[u]:
+                i = len(self.tweets[u]) - 1       # each user's newest tweet
+                t, tweet_id = self.tweets[u][i]
+                heap.append((-t, tweet_id, u, i))
+        heapify(heap)
+        feed = []
+        while heap and len(feed) < 10:
+            _, tweet_id, u, i = heappop(heap)
+            feed.append(tweet_id)
+            if i > 0:                             # that user's next older tweet steps up
+                t, older_id = self.tweets[u][i - 1]
+                heappush(heap, (-t, older_id, u, i - 1))
+        return feed
+
+    def follow(self, followerId: int, followeeId: int) -> None:
+        self.follows[followerId].add(followeeId)
+
+    def unfollow(self, followerId: int, followeeId: int) -> None:
+        self.follows[followerId].discard(followeeId)
+```
+
+Trace for the same calls, so `tweets = {1: [(0, 5), (3, 7)], 3: [(1, 9)], 2: [(2, 6)]}` and `heap` starts as `[(-3, 7, 1, 1), (-2, 6, 2, 0)]`:
+
+| popped tweet_id | u | i | pushed | feed afterwards |
+|---|---|---|---|---|
+| 7 | 1 | 1 | `(0, 5, 1, 0)` | `[7]` |
+| 6 | 2 | 0 | | `[7, 6]` |
+| 5 | 1 | 0 | | `[7, 6, 5]` |
+
+User 3 is not followed, so their tweet never enters `heap`.
+
+**Complexity:** `postTweet`, `follow` and `unfollow` are O(1) time on average. `getNewsFeed` is O(F + 10 log F) time for a user following F people: O(F) to build and heapify the starting entries, then at most 10 pops and pushes. O(T + F) space for the tweets and follow links, plus O(F) for `heap` during a feed.

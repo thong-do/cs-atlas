@@ -1,0 +1,123 @@
+---
+problem: replace-words
+hook: "Walk each word down the trie; stop at the first flag."
+entry: replaceWords
+harness: function
+# No large: LeetCode allows at most 1,000 roots of at most 100 letters and 1,000 words. The Brute force's worst
+# case, every word tested against every root with 99 letters in common, is a million C-speed startswith calls
+# and runs in about 0.05 s, so no legal input separates it from the trie.
+cases:
+  - args: [["pre", "pr", "sun"], "press sunny day"]
+    expect: "pr sun day"
+  - args: [["a"], "a"]
+    expect: "a"
+  - args: [["xyz"], "ab cd"]
+    expect: "ab cd"
+  - args: [["abc", "ab"], "abcd ab a"]
+    expect: "ab ab a"
+  - args: [["on", "one"], "one only o onion"]
+    expect: "on on o on"
+  - args: [["apple"], "app apple apples"]
+    expect: "app apple apple"
+  - args: [["re"], "re re redo"]
+    expect: "re re re"
+  - args: [["b"], "abc ba"]
+    expect: "abc b"
+---
+
+## Intuition
+
+Imagine a shorthand rule: any word that starts with a listed fragment is written as just that fragment, and when several fragments fit you use the shortest. To apply it fast, file the fragments as paths in a letter tree with a flag where each fragment ends. Then read each word letter by letter down the tree. The first flag you pass is the shortest fragment that fits, so you stop there; if the path runs out first, the word stays as it is.
+
+## Brute force
+
+For each word, test every root and keep the shortest one the word starts with.
+
+1. Split the sentence into words.
+2. For each `word`, start with `best` as the word itself.
+3. For each `root` that `word` starts with, keep it in `best` if it is shorter.
+4. Join the `best` of each word with spaces.
+
+```python
+class Solution:
+    def replaceWords(self, dictionary: List[str], sentence: str) -> str:
+        result = []
+        for word in sentence.split():
+            best = word
+            for root in dictionary:
+                if word.startswith(root) and len(root) < len(best):
+                    best = root
+            result.append(best)
+        return " ".join(result)
+```
+
+Trace for `dictionary = ["pre", "pr", "sun"]`, `sentence = "press sunny day"`:
+
+| word | root | starts with it? | best |
+|---|---|---|---|
+| `press` | `pre` | yes | `pre` |
+| `press` | `pr` | yes | `pr` |
+| `press` | `sun` | no | `pr` |
+| `sunny` | `pre` | no | `sunny` |
+| `sunny` | `pr` | no | `sunny` |
+| `sunny` | `sun` | yes | `sun` |
+| `day` | `pre`, `pr`, `sun` | no | `day` |
+
+The result is `"pr sun day"`.
+
+**Complexity:** O(N + W · D · R) time for a sentence of N characters with W words, D roots and roots of up to R letters: each word is compared with every root, each comparison up to R letters. O(N) extra space for the words and the result.
+
+**What's wasted:** every word is compared with every root, even roots that differ at the first letter, and roots with a common start (`pre`, `pr`) have that start compared again for each one. Storing the roots as shared paths lets one walk of the word check them all at once.
+
+## Optimal
+
+Put the roots in a trie, then walk each word down it and stop at the first node where a root ends.
+
+1. Insert every root into a trie, `trie`, marking `is_end` where each root ends.
+2. For each `word`, walk its letters from `trie`, starting with `best` as the word.
+3. If a letter has no child, stop: no root fits, and `best` stays the word.
+4. At the first node with `is_end` set, set `best` to the letters so far and stop.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.is_end = False           # a root ends at this node
+
+
+class Solution:
+    def replaceWords(self, dictionary: List[str], sentence: str) -> str:
+        trie = TrieNode()
+        for root in dictionary:
+            node = trie
+            for ch in root:
+                node = node.children.setdefault(ch, TrieNode())
+            node.is_end = True
+        result = []
+        for word in sentence.split():
+            node, best = trie, word
+            for i, ch in enumerate(word):
+                node = node.children.get(ch)
+                if node is None:
+                    break                 # no root continues with this letter
+                if node.is_end:
+                    best = word[:i + 1]   # the first root met is the shortest
+                    break
+            result.append(best)
+        return " ".join(result)
+```
+
+Trace for `dictionary = ["pre", "pr", "sun"]`, `sentence = "press sunny day"`:
+
+| word | ch | node | best |
+|---|---|---|---|
+| `press` | p | found | `press` |
+| `press` | r | found, `is_end`: stop | `pr` |
+| `sunny` | s | found | `sunny` |
+| `sunny` | u | found | `sunny` |
+| `sunny` | n | found, `is_end`: stop | `sun` |
+| `day` | d | `None`: stop | `day` |
+
+`press` stops at `pr` without ever looking at the longer root `pre` below it.
+
+**Complexity:** O(N + T) time on average, where N is the sentence length and T the total letters in the roots: building the trie takes one step per root letter, and each word walks at most its own length. O(N + T) extra space for the trie, the words and the result.

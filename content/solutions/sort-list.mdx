@@ -1,0 +1,111 @@
+---
+problem: sort-list
+hook: "Cut at the middle, sort both halves, merge by smaller head."
+entry: sortList
+harness: function
+args: [listnode]
+returns: listnode
+cases:
+  - args: [[4, 2, 1, 3]]
+    expect: [1, 2, 3, 4]
+  - args: [[]]
+    expect: []
+  - args: [[5]]
+    expect: [5]
+  - args: [[3, 1, 3, 1, 2]]
+    expect: [1, 1, 2, 3, 3]
+  - args: [[-1, 5, 3, 4, 0]]
+    expect: [-1, 0, 3, 4, 5]
+  - args: [[1, 2, 3, 4, 5, 6]]
+    expect: [1, 2, 3, 4, 5, 6]
+  - args: [[100000, -100000]]
+    expect: [-100000, 100000]
+# No large: the output is the whole list, so a 50,000-value expect won't fit in the frontmatter.
+# Run by hand at 50,000 nodes, the Optimal sorts random, sorted, reversed and all-equal lists in under 0.1 s each;
+# the Brute force needs about 28 s on 50,000 already-sorted nodes.
+---
+
+## Intuition
+
+Think of a long chain of numbered paper clips that you want in order. You can't jump straight to the middle of a chain, but you can find it with two fingers: one moves one clip at a time and the other two at a time, so when the fast finger reaches the end, the slow one is halfway. Cut the chain there and have each half sorted the same way. Then merge the two sorted halves by looking only at their front clips, taking the smaller one each time, which never needs to jump anywhere in a chain.
+
+## Brute force
+
+Build a sorted list one node at a time, walking from its front to find where each node belongs (insertion sort).
+
+1. Start an empty sorted list behind a `dummy` node.
+2. Take each `node` of the input in turn.
+3. Walk `prev` from `dummy` while the next sorted value is smaller than `node.val`.
+4. Link `node` in right after `prev`.
+
+```python
+class Solution:
+    def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        dummy = ListNode()              # the sorted list hangs off dummy.next
+        node = head
+        while node:
+            nxt = node.next
+            prev = dummy
+            while prev.next and prev.next.val < node.val:
+                prev = prev.next
+            node.next = prev.next
+            prev.next = node
+            node = nxt
+        return dummy.next
+```
+
+Trace for `4 → 2 → 1 → 3`:
+
+| node.val | linked in after | sorted list |
+|---|---|---|
+| 4 | dummy | `4` |
+| 2 | dummy | `2 → 4` |
+| 1 | dummy | `1 → 2 → 4` |
+| 3 | 2 | `1 → 2 → 3 → 4` |
+
+**Complexity:** O(n²) time: on already sorted input every node walks past all the nodes placed before it, n(n − 1)/2 steps in total. O(1) extra space, since nodes are relinked, not copied.
+
+**What's wasted:** each node is placed by walking from the front of the sorted part, one node at a time, and the walks repeat the same steps over and over. Merging two sorted halves places every node with a single comparison of the two fronts, and halving means each node is merged only about log n times.
+
+## Optimal
+
+Find the middle with a slow and a fast pointer, cut the list there, sort each half recursively, and merge the two sorted halves (merge sort).
+
+1. A list of zero or one node is already sorted: return it.
+2. Move `slow` one step and `fast` two steps until `fast` reaches the end; `slow` is then the last node of the first half.
+3. Cut after `slow`, and sort the two halves into `left` and `right`.
+4. Merge: repeatedly link the smaller front of `left` and `right` after `tail`, then attach whatever is left over.
+
+```python
+class Solution:
+    def sortList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        if head is None or head.next is None:
+            return head
+        slow, fast = head, head.next    # fast starts one ahead, so two nodes split 1 + 1
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+        right = slow.next
+        slow.next = None                # cut the list after the middle
+        left = self.sortList(head)
+        right = self.sortList(right)
+        tail = dummy = ListNode()
+        while left and right:
+            if left.val <= right.val:
+                tail.next, left = left, left.next
+            else:
+                tail.next, right = right, right.next
+            tail = tail.next
+        tail.next = left or right       # one side may have nodes left; they are already in order
+        return dummy.next
+```
+
+Trace for `4 → 2 → 1 → 3`, one row per call that merges, in the order the merges finish:
+
+| list in | left | right | merged |
+|---|---|---|---|
+| `4 → 2` | `4` | `2` | `2 → 4` |
+| `1 → 3` | `1` | `3` | `1 → 3` |
+| `4 → 2 → 1 → 3` | `2 → 4` | `1 → 3` | `1 → 2 → 3 → 4` |
+
+**Complexity:** O(n log n) time: the halving makes about log₂ n levels of calls, and on each level the splitting and merging touch every node a constant number of times. O(log n) stack space for the recursion. LeetCode's follow-up asks for O(1) extra space, which needs a bottom-up merge sort that merges runs of length 1, 2, 4, … in a loop instead of recursing.

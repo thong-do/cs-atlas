@@ -1,0 +1,88 @@
+---
+problem: reverse-string
+hook: "Swap the outside pair, step both hands inward, stop when they meet."
+entry: reverseString
+harness: function
+returns: inplace:0
+cases:
+  - args: [["h", "e", "l", "l", "o"]]
+    expect: ["o", "l", "l", "e", "h"]
+  - args: [["a", "b", "c", "d"]]
+    expect: ["d", "c", "b", "a"]
+  - args: [["x"]]
+    expect: ["x"]
+  - args: [["a", "a", "b", "a"]]
+    expect: ["a", "b", "a", "a"]
+  - args: [["Q", "q"]]
+    expect: ["q", "Q"]
+  - args: [["r", "a", "c", "e", "c", "a", "r"]]
+    expect: ["r", "a", "c", "e", "c", "a", "r"]
+# No large: the output is the whole list, so a 100,000-character expect won't fit in the frontmatter.
+# The Brute force section explains why its recursion fails on long input.
+---
+
+## Intuition
+
+Lay the letters out as tiles in a row and put one hand on each end. Swap the two tiles under your hands, then move both hands one tile inward and swap again. When your hands meet or cross in the middle, every tile has traded places with its mirror partner, and the row reads backwards. You only ever hold two tiles, so no second row is needed.
+
+## Brute force
+
+Swap the two end letters, then recurse on the part in between, which is the same job on a shorter range.
+
+1. Call `swap_ends` with `left` at the first index and `right` at the last.
+2. If `left` has reached or passed `right`, stop.
+3. Otherwise swap `s[left]` and `s[right]`, then call `swap_ends` on `left + 1` and `right - 1`.
+
+```python
+class Solution:
+    def reverseString(self, s: List[str]) -> None:
+        def swap_ends(left: int, right: int) -> None:
+            if left >= right:
+                return
+            s[left], s[right] = s[right], s[left]
+            swap_ends(left + 1, right - 1)
+
+        swap_ends(0, len(s) - 1)
+```
+
+Trace for `s = ["h", "e", "l", "l", "o"]`:
+
+| depth | left | right | s afterwards |
+|---|---|---|---|
+| 1 | 0 | 4 | `o e l l h` |
+| 2 | 1 | 3 | `o l l e h` |
+| 3 | 2 | 2 | stop |
+
+**Complexity:** O(n) time, one swap per pair. O(n) stack space: the calls go n/2 deep. Python stops at about 1,000 frames, so this raises `RecursionError` on input longer than about 2,000 characters, and LeetCode's inputs go up to 100,000.
+
+**What's wasted:** each call does its swap and then just waits for the call below it, with nothing left to do afterwards. The only thing a call passes on is the next `left` and `right`, so a loop can update those two numbers instead of stacking up n/2 frames.
+
+## Optimal
+
+Do the same swaps with two pointers in a loop, moving them inward until they meet (two pointers).
+
+1. Set `left` to the first index and `right` to the last.
+2. While `left` is less than `right`, swap `s[left]` and `s[right]`.
+3. Move `left` one step right and `right` one step left.
+
+```python
+class Solution:
+    def reverseString(self, s: List[str]) -> None:
+        left, right = 0, len(s) - 1
+        while left < right:
+            s[left], s[right] = s[right], s[left]
+            left += 1
+            right -= 1
+```
+
+Trace for `s = ["h", "e", "l", "l", "o"]`:
+
+| left | right | s afterwards |
+|---|---|---|
+| 0 | 4 | `o e l l h` |
+| 1 | 3 | `o l l e h` |
+| 2 | 2 | loop ends |
+
+The middle `l` stays where it is, since it is its own mirror partner.
+
+**Complexity:** O(n) time, n/2 swaps. O(1) extra space: two indexes, no stack.

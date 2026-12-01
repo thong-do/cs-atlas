@@ -1,0 +1,104 @@
+---
+problem: permutations
+hook: "Borrow an unused number, finish the line, hand it back."
+entry: permute
+harness: function
+compare: unordered
+# No large: LeetCode allows at most 6 numbers. The Brute force's 6⁶ = 46,656 index lists take well under a
+# second, so no legal input separates it from the backtracking.
+cases:
+  - args: [[1, 2, 3]]
+    expect: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+  - args: [[0, 1]]
+    expect: [[0, 1], [1, 0]]
+  - args: [[7]]
+    expect: [[7]]
+  - args: [[-1, 2, -3]]
+    expect: [[-1, 2, -3], [-1, -3, 2], [2, -1, -3], [2, -3, -1], [-3, -1, 2], [-3, 2, -1]]
+  - args: [[5, 4, 6, 2]]
+    expect: [[5, 4, 6, 2], [5, 4, 2, 6], [5, 6, 4, 2], [5, 6, 2, 4], [5, 2, 4, 6], [5, 2, 6, 4], [4, 5, 6, 2], [4, 5, 2, 6], [4, 6, 5, 2], [4, 6, 2, 5], [4, 2, 5, 6], [4, 2, 6, 5], [6, 5, 4, 2], [6, 5, 2, 4], [6, 4, 5, 2], [6, 4, 2, 5], [6, 2, 5, 4], [6, 2, 4, 5], [2, 5, 4, 6], [2, 5, 6, 4], [2, 4, 5, 6], [2, 4, 6, 5], [2, 6, 5, 4], [2, 6, 4, 5]]
+---
+
+## Intuition
+
+Imagine lining up friends for a photo, one spot at a time. For the first spot you try each friend in turn; while someone is standing in it, they are off the bench, and you fill the remaining spots from whoever is still sitting. When the line is full, you take the photo. Then the last person goes back to the bench and the next one sitting takes the spot, and so on back up the line. Because a friend returns to the bench as soon as they step out, every ordering gets its photo exactly once.
+
+## Brute force
+
+Try every way to fill each position with any index, and keep the lists that use every index exactly once.
+
+1. Go through every list `picks` of n indices, each from 0 to n − 1.
+2. Keep `picks` only if its n indices are all different.
+3. Turn each kept `picks` into the numbers it points to.
+
+```python
+class Solution:
+    def permute(self, nums: List[int]) -> List[List[int]]:
+        n = len(nums)
+        result = []
+        for picks in product(range(n), repeat=n):
+            if len(set(picks)) == n:          # no index used twice
+                result.append([nums[i] for i in picks])
+        return result
+```
+
+Trace for `nums = [1, 2]`:
+
+| picks | all different? | kept as |
+|---|---|---|
+| (0, 0) | no | |
+| (0, 1) | yes | `[1, 2]` |
+| (1, 0) | yes | `[2, 1]` |
+| (1, 1) | no | |
+
+**Complexity:** O(n · nⁿ) time: nⁿ index lists, each checked in O(n). O(n) extra space besides the output.
+
+**What's wasted:** a list that repeats an index in its first two places, such as (0, 0, …), is still completed in every possible way and only then thrown out. Of the nⁿ lists only n! are kept: 6 of 27 for n = 3. Refusing a used index at the moment it is picked means those lists are never built.
+
+## Optimal
+
+Fill a shared `path` one position at a time with any number not yet `used`, recording it when full and undoing each choice afterwards (backtracking).
+
+1. When `path` holds all n numbers, record a copy.
+2. Otherwise, for each index `i` not yet `used`, mark it and append `nums[i]`.
+3. Call `build()` to fill the rest.
+4. Pop `nums[i]` and unmark `i`, so later orderings can use it.
+
+```python
+class Solution:
+    def permute(self, nums: List[int]) -> List[List[int]]:
+        result, path = [], []
+        used = [False] * len(nums)
+
+        def build() -> None:
+            if len(path) == len(nums):
+                result.append(path[:])
+                return
+            for i in range(len(nums)):
+                if not used[i]:
+                    used[i] = True
+                    path.append(nums[i])
+                    build()
+                    path.pop()
+                    used[i] = False       # back on the bench for the next ordering
+
+        build()
+        return result
+```
+
+Trace for `nums = [1, 2]`:
+
+| step | i | path afterwards | used afterwards |
+|---|---|---|---|
+| choose | 0 | `[1]` | T, F |
+| choose | 1 | `[1, 2]`, recorded | T, T |
+| undo | 1 | `[1]` | T, F |
+| undo | 0 | `[]` | F, F |
+| choose | 1 | `[2]` | F, T |
+| choose | 0 | `[2, 1]`, recorded | T, T |
+| undo | 0 | `[2]` | F, T |
+| undo | 1 | `[]` | F, F |
+
+Undoing index 0 puts the 1 back, which is what lets it come second in `[2, 1]`.
+
+**Complexity:** O(n · n!) time: there are n! full orderings, fewer than e · n! calls in all, and each call loops over n indices; each recorded copy also costs O(n). O(n) extra space for `path`, `used` and the recursion, besides the output.

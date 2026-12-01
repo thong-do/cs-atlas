@@ -1,0 +1,125 @@
+---
+problem: reorder-list
+hook: "Fold the bead string: flip the back half, then zip the halves."
+entry: reorderList
+harness: custom
+# reorderList returns nothing and must relink the original nodes without changing their values,
+# so check builds the list, then walks it from the same head and asserts on the nodes themselves.
+check: |
+  def run(Solution, case):
+      nodes = [ListNode(v) for v in case['vals']]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      original = {id(node): node.val for node in nodes}
+      Solution().reorderList(nodes[0])
+      got, seen, node = [], set(), nodes[0]
+      while node:
+          assert id(node) in original, 'the list contains a node that is not one of the originals'
+          assert id(node) not in seen, 'a node appears twice: the list has a cycle'
+          assert node.val == original[id(node)], 'a node value was changed; relink the nodes instead'
+          seen.add(id(node))
+          got.append(node.val)
+          node = node.next
+      assert got == case['expect'], f"expected {case['expect']}, got {got}"
+cases:
+  - vals: [1, 2, 3, 4, 5]
+    expect: [1, 5, 2, 4, 3]
+  - vals: [1, 2, 3, 4]
+    expect: [1, 4, 2, 3]
+  - vals: [7]
+    expect: [7]
+  - vals: [1, 2]
+    expect: [1, 2]
+  - vals: [1, 2, 3]
+    expect: [1, 3, 2]
+  - vals: [4, 4, 9, 9, 4, 4]
+    expect: [4, 4, 4, 4, 9, 9]
+---
+
+## Intuition
+
+Hold a string of beads by both ends and fold it in half, so the last bead lies against the first. Reading across the fold, you take the first bead, then the last, then the second, then the second to last, and so on. A linked list can only be walked forwards, so do the fold in three moves: find the middle, turn the back half around so its last bead comes first, then take beads from the two halves in turn.
+
+## Brute force
+
+Put the nodes in a Python list so both ends can be reached, then link them from the outside in.
+
+1. Walk the list once, putting every node in `nodes`.
+2. Start `i` at the front and `j` at the back; link `nodes[i]` to `nodes[j]`, then `nodes[j]` to `nodes[i + 1]`.
+3. Move `i` forward and `j` back, and repeat until they meet.
+4. Point the node where they meet at `None`.
+
+```python
+class Solution:
+    def reorderList(self, head: Optional[ListNode]) -> None:
+        nodes = []
+        curr = head
+        while curr:
+            nodes.append(curr)
+            curr = curr.next
+        i, j = 0, len(nodes) - 1
+        while i < j:
+            nodes[i].next = nodes[j]
+            i += 1
+            if i == j:
+                break
+            nodes[j].next = nodes[i]
+            j -= 1
+        nodes[i].next = None              # the middle node is the new tail
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`:
+
+| i | j | links made |
+|---|---|---|
+| 0 | 4 | 1 → 5, 5 → 2 |
+| 1 | 3 | 2 → 4, 4 → 3 |
+
+Now `i = j = 2`, so node 3 points at `None`, and the list reads `1 → 5 → 2 → 4 → 3`.
+
+**Complexity:** O(n) time, two walks. O(n) extra space for `nodes`.
+
+**What's wasted:** `nodes` holds every node only so the back half can be read from the end. Reversing the back half in place makes "from the end" the same as "from the front", so it can be walked with one reference and no extra list.
+
+## Optimal
+
+Find the middle with fast and slow pointers, cut and reverse the back half, then take nodes from the two halves in turn.
+
+1. Move `slow` one step and `fast` two until `fast` can't go on, so `slow` ends on the last node of the front half.
+2. Cut after `slow`, and reverse the back half, which now starts at `second`.
+3. With `first` at the head, link `first` to `second` and `second` to the old `first.next`.
+4. Step both forward and repeat until `second` runs out.
+
+```python
+class Solution:
+    def reorderList(self, head: Optional[ListNode]) -> None:
+        slow = fast = head
+        while fast.next and fast.next.next:
+            slow = slow.next
+            fast = fast.next.next
+        second = slow.next
+        slow.next = None                  # cut: the front half ends at slow
+        prev = None
+        while second:                     # reverse the back half
+            next_node = second.next
+            second.next = prev
+            prev = second
+            second = next_node
+        first, second = head, prev
+        while second:                     # take one node from each half in turn
+            first_next, second_next = first.next, second.next
+            first.next = second
+            second.next = first_next
+            first, second = first_next, second_next
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`. `slow` stops on node 3, so the front half is `1 → 2 → 3` and the reversed back half is `5 → 4`. Then:
+
+| first | second | links made | list from head afterwards |
+|---|---|---|---|
+| 1 | 5 | 1 → 5 → 2 | 1 → 5 → 2 → 3 |
+| 2 | 4 | 2 → 4 → 3 | 1 → 5 → 2 → 4 → 3 |
+
+Now `second` is `None`. Node 3 was the end of the front half, so it already points at `None` and the list is finished. With an even length, such as `1 → 2 → 3 → 4`, `slow` stops on node 2 and the halves are the same size.
+
+**Complexity:** O(n) time: half a walk to find the middle, then about n / 2 steps each to reverse and to interleave. O(1) extra space.

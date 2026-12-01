@@ -1,0 +1,93 @@
+---
+problem: k-th-symbol-in-grammar
+hook: "Ask your parent: a left child copies it, a right child flips."
+entry: kthGrammar
+harness: function
+cases:
+  - args: [1, 1]
+    expect: 0
+  - args: [2, 1]
+    expect: 0
+  - args: [2, 2]
+    expect: 1
+  - args: [3, 3]
+    expect: 1
+  - args: [4, 6]
+    expect: 0
+  - args: [5, 16]
+    expect: 0
+  - args: [6, 22]
+    expect: 1
+large:
+  args: "[30, 434991989]"
+  expect: 0
+---
+
+## Intuition
+
+Think of the rows as generations of a family tree. Row 1 is a single ancestor, a 0, and every symbol has exactly two children in the row below: a 0 has children 0 and 1, and a 1 has children 1 and 0. So a left child always looks like its parent, and a right child is always the opposite. To find one symbol deep down, you don't need the whole generation, only its line of ancestors back to row 1.
+
+## Brute force
+
+Build every row in turn by rewriting each symbol as its pair, then read position `k` of row `n`.
+
+1. Start with `row` set to `"0"`.
+2. Repeat `n - 1` times: replace each `0` in `row` with `01` and each `1` with `10`.
+3. Return the symbol at position `k`, counting from 1.
+
+```python
+class Solution:
+    def kthGrammar(self, n: int, k: int) -> int:
+        row = "0"
+        for _ in range(n - 1):
+            row = "".join("01" if ch == "0" else "10" for ch in row)
+        return int(row[k - 1])
+```
+
+Trace for `n = 4`, `k = 6`:
+
+| rows built | row |
+|---|---|
+| 1 | `0` |
+| 2 | `01` |
+| 3 | `0110` |
+| 4 | `01101001` |
+
+Position 6 of `01101001` is `0`.
+
+**Complexity:** O(2ⁿ) time and space: row n has 2ⁿ⁻¹ symbols, and the rows before it add up to about as many again. For `n = 30` that is over 500 million symbols.
+
+**What's wasted:** to answer about one symbol, the code builds every symbol of every row. Only one symbol per row matters: the ancestor of position `k`.
+
+## Optimal
+
+Work out which symbol in row `n - 1` is the parent of position `k`, get its value with a recursive call, and copy it or flip it (recursion).
+
+1. Row 1 is just `0`, so return 0 when `n` is 1.
+2. The parent of position `k` is position `(k + 1) // 2` in row `n - 1`: get its value, `parent`, recursively.
+3. If `k` is odd it is a left child: return `parent`.
+4. If `k` is even it is a right child: return `1 - parent`.
+
+```python
+class Solution:
+    def kthGrammar(self, n: int, k: int) -> int:
+        if n == 1:
+            return 0
+        parent = self.kthGrammar(n - 1, (k + 1) // 2)
+        if k % 2 == 1:
+            return parent        # left child: same as its parent
+        return 1 - parent        # right child: the opposite
+```
+
+Trace for `n = 4`, `k = 6`. The calls go up to row 1, and the answers come back down:
+
+| n | k | parent at | parent | returns |
+|---|---|---|---|---|
+| 1 | 1 | | | 0 |
+| 2 | 2 | 1 | 0 | 1 |
+| 3 | 3 | 2 | 1 | 1 |
+| 4 | 6 | 3 | 1 | 0 |
+
+The "parent at" column is `(k + 1) // 2`, the position asked of the row above. Row 4 is `01101001`, and its sixth symbol is indeed `0`.
+
+**Complexity:** O(n) time, one call per row. O(n) stack space, since all n calls wait at the deepest point; with `n` at most 30 that is never close to Python's limit.

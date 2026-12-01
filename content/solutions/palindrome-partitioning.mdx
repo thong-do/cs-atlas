@@ -1,0 +1,113 @@
+---
+problem: palindrome-partitioning
+hook: "Snip a mirror-word off the front, then partition what's left."
+entry: partition
+harness: function
+compare: unordered
+# No large: LeetCode allows strings of at most 16 letters, so the Brute force tries at most 2¹⁵ = 32,768 cut
+# patterns; on "a" * 16, "abcdefghijklmnop" and "ab" * 8 it runs in about 0.05 s. No legal input separates it
+# from the backtracking.
+cases:
+  - args: ["aba"]
+    expect: [["a", "b", "a"], ["aba"]]
+  - args: ["z"]
+    expect: [["z"]]
+  - args: ["ab"]
+    expect: [["a", "b"]]
+  - args: ["aaa"]
+    expect: [["a", "a", "a"], ["a", "aa"], ["aa", "a"], ["aaa"]]
+  - args: ["abba"]
+    expect: [["a", "b", "b", "a"], ["a", "bb", "a"], ["abba"]]
+  - args: ["racecar"]
+    expect: [["r", "a", "c", "e", "c", "a", "r"], ["r", "a", "cec", "a", "r"], ["r", "aceca", "r"], ["racecar"]]
+  - args: ["cdd"]
+    expect: [["c", "d", "d"], ["c", "dd"]]
+  - args: ["abca"]
+    expect: [["a", "b", "c", "a"]]
+---
+
+## Intuition
+
+Imagine cutting a ribbon of letters into pieces where every piece reads the same backwards. Work from the left: look at each possible first piece, the first letter, the first two, and so on, and only cut it off if it reads the same both ways. Then cut up the rest of the ribbon the same way. When nothing is left, the pieces in your hand are one answer; put the last piece back and try a longer one instead. A first piece that isn't a palindrome is never cut, so no time is spent on anything that follows it.
+
+## Brute force
+
+Try every set of cut positions between letters, and keep the ways where every piece is a palindrome.
+
+1. For each `mask` from 0 to 2ⁿ⁻¹ − 1, bit `i - 1` set means cut before `s[i]`.
+2. Split `s` at those cuts into `pieces`.
+3. Keep `pieces` if every piece equals its reverse.
+
+```python
+class Solution:
+    def partition(self, s: str) -> List[List[str]]:
+        n = len(s)
+        result = []
+        for mask in range(1 << (n - 1)):
+            pieces, start = [], 0
+            for i in range(1, n):
+                if mask >> (i - 1) & 1:       # cut between s[i - 1] and s[i]
+                    pieces.append(s[start:i])
+                    start = i
+            pieces.append(s[start:])
+            if all(p == p[::-1] for p in pieces):
+                result.append(pieces)
+        return result
+```
+
+Trace for `s = "aba"`:
+
+| mask | pieces | all palindromes? |
+|---|---|---|
+| 00 | `aba` | yes |
+| 01 | `a`, `ba` | no |
+| 10 | `ab`, `a` | no |
+| 11 | `a`, `b`, `a` | yes |
+
+**Complexity:** O(n · 2ⁿ) time: 2ⁿ⁻¹ cut patterns, each split and checked in O(n). O(n) extra space besides the output.
+
+**What's wasted:** every cut pattern is built and checked in full, even when its first piece already fails. For `"abcdefghijklmnop"`, half of the 32,768 patterns leave a and b in the same first piece, which can't be a palindrome, and all of them are built only to be thrown out. Checking each piece as it is cut means a bad first piece rules out everything after it at once.
+
+## Optimal
+
+Build the partition in a shared `path` (backtracking): from `start`, cut off each palindrome `s[start:end]` in turn and partition the rest.
+
+1. `build(start)` records `path` when `start` reaches the end of `s`.
+2. Otherwise try each `end` after `start`, taking `piece = s[start:end]`.
+3. Only if `piece` is a palindrome, append it and call `build(end)`.
+4. Pop `piece` and try the next `end`.
+
+```python
+class Solution:
+    def partition(self, s: str) -> List[List[str]]:
+        result, path = [], []
+
+        def build(start: int) -> None:
+            if start == len(s):
+                result.append(path[:])
+                return
+            for end in range(start + 1, len(s) + 1):
+                piece = s[start:end]
+                if piece == piece[::-1]:      # only cut off a palindrome
+                    path.append(piece)
+                    build(end)
+                    path.pop()
+
+        build(0)
+        return result
+```
+
+Trace for `s = "aba"`:
+
+| start | path on entry | piece | palindrome? |
+|---|---|---|---|
+| 0 | `[]` | `a` | yes |
+| 1 | `[a]` | `b` | yes |
+| 2 | `[a, b]` | `a` | yes; `[a, b, a]` recorded |
+| 1 | `[a]` | `ba` | no |
+| 0 | `[]` | `ab` | no |
+| 0 | `[]` | `aba` | yes; `[aba]` recorded |
+
+`ab` fails, so nothing that starts with `ab` is ever built.
+
+**Complexity:** O(n · 2ⁿ) time in the worst case, a string of one repeated letter, where all 2ⁿ⁻¹ partitions are answers and each is copied in O(n); the slicing and palindrome checks add only a constant factor there. Strings with few palindromes are cut off early. O(n) extra space for `path` and the recursion, besides the output.

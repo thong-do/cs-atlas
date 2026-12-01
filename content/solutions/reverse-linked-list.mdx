@@ -1,0 +1,96 @@
+---
+problem: reverse-linked-list
+hook: "Save the next car, then turn this one's coupling around."
+entry: reverseList
+harness: function
+args: [listnode]
+returns: listnode
+cases:
+  - args: [[1, 2, 3]]
+    expect: [3, 2, 1]
+  - args: [[1, 2, 3, 4, 5]]
+    expect: [5, 4, 3, 2, 1]
+  - args: [[]]
+    expect: []
+  - args: [[7]]
+    expect: [7]
+  - args: [[1, 2]]
+    expect: [2, 1]
+  - args: [[3, 3, -1]]
+    expect: [-1, 3, 3]
+# No large: both approaches take O(n) time; they differ only in extra space, which the checker does not measure.
+---
+
+## Intuition
+
+Picture a line of train cars, each coupled to the one in front of it, and you want the train to face the other way. Walk along it and, at each car, unhook its coupling and hook it to the car behind instead. Before you unhook a car, keep hold of the next one, or the rest of the train rolls away. When you step off the last car, it is the new front.
+
+## Brute force
+
+Write the nodes down in order, then link each one to the node before it in that list.
+
+1. Walk the list once, putting every node in the Python list `nodes`.
+2. Walking `i` back from the last position, point `nodes[i]` at `nodes[i - 1]`.
+3. Point the old head at `None` and return the old last node.
+
+```python
+class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        nodes = []
+        curr = head
+        while curr:
+            nodes.append(curr)
+            curr = curr.next
+        if not nodes:
+            return None
+        for i in range(len(nodes) - 1, 0, -1):
+            nodes[i].next = nodes[i - 1]
+        nodes[0].next = None              # the old head is now the tail
+        return nodes[-1]
+```
+
+Trace for `1 → 2 → 3`, so `nodes` holds the nodes 1, 2, 3:
+
+| i | link made |
+|---|---|
+| 2 | 3 → 2 |
+| 1 | 2 → 1 |
+
+Then node 1 points at `None`, and the answer starts at node 3: `3 → 2 → 1`.
+
+**Complexity:** O(n) time, two walks of n nodes. O(n) extra space for `nodes`.
+
+**What's wasted:** `nodes` remembers every node only so the loop can reach the one before. During a single walk the node before is the one you just left, so one reference, `prev`, is enough.
+
+## Optimal
+
+Walk the list once with `prev` and `curr`, turning each node's `next` back to `prev`, after saving where it used to point.
+
+1. Start with `prev` at `None` and `curr` at the head.
+2. Save `curr.next` as `next_node`, then point `curr.next` at `prev`.
+3. Move `prev` to `curr`, and `curr` to `next_node`.
+4. When `curr` is `None`, `prev` is the new head.
+
+```python
+class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        prev, curr = None, head
+        while curr:
+            next_node = curr.next         # save it before the link is overwritten
+            curr.next = prev              # turn this node around
+            prev = curr
+            curr = next_node
+        return prev
+```
+
+Trace for `1 → 2 → 3`:
+
+| curr | next_node | prev afterwards | reversed so far |
+|---|---|---|---|
+| 1 | 2 | 1 | 1 |
+| 2 | 3 | 2 | 2 → 1 |
+| 3 | `None` | 3 | 3 → 2 → 1 |
+
+Now `curr` is `None`, so the loop stops and node 3 is returned. An empty list skips the loop and returns `None`.
+
+**Complexity:** O(n) time, one walk. O(1) extra space: three references, whatever the length.

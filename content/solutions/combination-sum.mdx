@@ -1,0 +1,110 @@
+---
+problem: combination-sum
+hook: "Reuse means stay put; sorted means stop at the first overshoot."
+entry: combinationSum
+harness: function
+compare: unordered-deep
+cases:
+  - args: [[2, 3], 5]
+    expect: [[2, 3]]
+  - args: [[3, 4, 5], 8]
+    expect: [[3, 5], [4, 4]]
+  - args: [[2], 1]
+    expect: []
+  - args: [[7], 7]
+    expect: [[7]]
+  - args: [[5, 2, 3], 8]
+    expect: [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+  - args: [[2], 6]
+    expect: [[2, 2, 2]]
+  - args: [[6, 3, 9], 12]
+    expect: [[3, 3, 3, 3], [3, 3, 6], [3, 9], [6, 6]]
+large:
+  # 30 candidates, 11 to 40, and target 40: the Brute force would try about 1.5 × 10¹¹ count lists.
+  args: "[list(range(11, 41)), 40]"
+  expect: [[11, 11, 18], [11, 12, 17], [11, 13, 16], [11, 14, 15], [11, 29], [12, 12, 16], [12, 13, 15], [12, 14, 14], [12, 28], [13, 13, 14], [13, 27], [14, 26], [15, 25], [16, 24], [17, 23], [18, 22], [19, 21], [20, 20], [40]]
+---
+
+## Intuition
+
+Think of paying an exact amount with coins of a few values, where you may use each value as often as you like. Sort the coins from small to large and decide one value at a time: put a coin of the current value in your hand, and either keep adding that same value or move on to a bigger one. As soon as the next coin would push you past the amount, stop: every coin after it is bigger, so none of them can fit either. Each time the coins in your hand add up exactly, write the handful down, then take the last coin back and try the next value.
+
+## Brute force
+
+Try every possible count for each candidate, up to as many as fit in the target, and keep the count lists that add up exactly.
+
+1. For each candidate `c`, allow a count `k` from 0 up to `target // c`.
+2. Go through every list `counts` that picks one count per candidate.
+3. Keep it when the sum of `c * k` equals `target`, written out as a list of numbers.
+
+```python
+class Solution:
+    def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+        result = []
+        for counts in product(*[range(target // c + 1) for c in candidates]):
+            total = sum(c * k for c, k in zip(candidates, counts))
+            if total == target:
+                result.append([c for c, k in zip(candidates, counts) for _ in range(k)])
+        return result
+```
+
+Trace for `candidates = [2, 3]`, `target = 5`, so a 2 can be used up to 2 times and a 3 once:
+
+| counts | total | equals 5? |
+|---|---|---|
+| (0, 0) | 0 | no |
+| (0, 1) | 3 | no |
+| (1, 0) | 2 | no |
+| (1, 1) | 5 | yes: `[2, 3]` |
+| (2, 0) | 4 | no |
+| (2, 1) | 7 | no |
+
+**Complexity:** O(n · Π (t / cᵢ + 1)) time for n candidates and target t: every count list is built and summed in O(n). O(n) extra space besides the output.
+
+**What's wasted:** each count list is completed before its total is checked, so lists that were already over the target after their first few counts are still built out in every way. A running total checked at each step would stop such a path at once.
+
+## Optimal
+
+Sort the candidates and build combinations in a shared `path` (backtracking), allowing the same candidate again and stopping a loop at the first candidate larger than what remains.
+
+1. `build(start, remaining)` records `path` when `remaining` is 0.
+2. Otherwise try each candidate `c` from index `start` on; stop at the first `c > remaining`.
+3. Append `c` and call `build(i, remaining - c)`: index `i` again, so `c` can repeat.
+4. Pop `c` and try the next candidate.
+
+```python
+class Solution:
+    def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+        candidates = sorted(candidates)
+        result, path = [], []
+
+        def build(start: int, remaining: int) -> None:
+            if remaining == 0:
+                result.append(path[:])
+                return
+            for i in range(start, len(candidates)):
+                c = candidates[i]
+                if c > remaining:
+                    break                 # sorted, so every later candidate is too big as well
+                path.append(c)
+                build(i, remaining - c)   # i, not i + 1: c may be used again
+                path.pop()
+
+        build(0, target)
+        return result
+```
+
+Trace for `candidates = [2, 3]`, `target = 5`:
+
+| path on entry | remaining | c | action |
+|---|---|---|---|
+| `[]` | 5 | 2 | take |
+| `[2]` | 3 | 2 | take |
+| `[2, 2]` | 1 | 2 | 2 > 1: break |
+| `[2]` | 3 | 3 | take; `[2, 3]` recorded |
+| `[]` | 5 | 3 | take |
+| `[3]` | 2 | 3 | 3 > 2: break |
+
+At `[2, 2]` the `break` skips both the 2 and the 3, because only 1 is left. Starting the loop at `start` means a 3 is never followed by a 2, so `[3, 2]` isn't produced as a second copy of `[2, 3]`.
+
+**Complexity:** O(n log n + (t / m) · n^(t / m)) time in the worst case, where m is the smallest candidate: a path holds at most t / m numbers, each chosen from at most n candidates, and the `break` usually cuts far below this. O(t / m) extra space for `path` and the recursion, besides the output.

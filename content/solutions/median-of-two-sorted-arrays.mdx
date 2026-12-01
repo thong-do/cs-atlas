@@ -1,0 +1,106 @@
+---
+problem: median-of-two-sorted-arrays
+hook: "Pick how many the short line gives; the long line's share follows."
+entry: findMedianSortedArrays
+harness: function
+compare: float
+cases:
+  - args: [[1, 4, 9], [2, 3, 5, 7, 8]]
+    expect: 4.5
+  - args: [[1, 3], [2]]
+    expect: 2.0
+  - args: [[], [4]]
+    expect: 4.0
+  - args: [[6], []]
+    expect: 6.0
+  - args: [[2, 7], [1, 3, 4, 8]]
+    expect: 3.5
+  - args: [[-5, -1], [-3]]
+    expect: -3.0
+  - args: [[1, 1], [1, 1]]
+    expect: 1.0
+  - args: [[5, 6], [1, 2, 3]]
+    expect: 3.0
+# No large: LeetCode allows at most 1000 values per array, and sorting 2000 values takes well under the 2 s
+# limit, so no input of LeetCode's size separates the sort from the binary search.
+---
+
+## Intuition
+
+Two lines of people, each already sorted by height, must be split into a shorter half and a taller half. Decide how many people the first line sends to the shorter half, and the second line's share is fixed, since together they must make half. The split is right when the tallest person sent from each line is no taller than the shortest person kept back in the other line. If the first line sent someone too tall, it should send fewer; if it kept back someone too short, it should send more, so you can find its share by halving the possibilities.
+
+## Brute force
+
+Put both arrays into one sorted list and read the middle.
+
+1. Sort all values of `nums1` and `nums2` together into `merged`.
+2. Let `mid` be half of `total`, the number of values.
+3. If `total` is odd, return `merged[mid]`; otherwise return the average of `merged[mid - 1]` and `merged[mid]`.
+
+```python
+class Solution:
+    def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+        merged = sorted(nums1 + nums2)
+        total = len(merged)
+        mid = total // 2
+        if total % 2:
+            return float(merged[mid])
+        return (merged[mid - 1] + merged[mid]) / 2
+```
+
+Trace for `nums1 = [1, 4, 9]`, `nums2 = [2, 3, 5, 7, 8]`, so `merged = [1, 2, 3, 4, 5, 7, 8, 9]`:
+
+| total | mid | merged[mid - 1] | merged[mid] | median |
+|---|---|---|---|---|
+| 8 | 4 | 4 | 5 | 4.5 |
+
+**Complexity:** O(m + n) time and space for arrays of lengths m and n. A general sort would cost O((m + n) log(m + n)), but Python's sort spots the two sorted runs and merges them in one pass; either way every value is copied and placed.
+
+**What's wasted:** all m + n values are put in order, but the median only depends on where the line between the lower half and the upper half falls. Once you choose how many values the lower half takes from one array, the other array's share is fixed, so there is just one number to search for, and a binary search finds it.
+
+## Optimal
+
+Binary search the cut `i` in the shorter array `a`; the cut `j` in `b` is whatever makes the left side hold half the values, and the cut is right when both left parts are at most both right parts.
+
+1. Make `a` the shorter array and `b` the other; `half` is the size of the left side, `(m + n + 1) // 2`.
+2. Try `i` in the middle of `lo` to `hi`, and set `j` to `half - i`.
+3. If `a_left` is above `b_right`, `a` gave too many: `hi = i - 1`.
+4. If `b_left` is above `a_right`, `a` gave too few: `lo = i + 1`.
+5. Otherwise the median is the largest left value, or its average with the smallest right value if the total is even.
+
+```python
+class Solution:
+    def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+        a, b = nums1, nums2
+        if len(a) > len(b):
+            a, b = b, a                       # search the cut in the shorter array
+        m, n = len(a), len(b)
+        half = (m + n + 1) // 2               # size of the left side
+        lo, hi = 0, m
+        while lo <= hi:
+            i = (lo + hi) // 2                # a gives its first i values to the left side
+            j = half - i                      # b gives the rest
+            a_left = a[i - 1] if i > 0 else float('-inf')
+            a_right = a[i] if i < m else float('inf')
+            b_left = b[j - 1] if j > 0 else float('-inf')
+            b_right = b[j] if j < n else float('inf')
+            if a_left > b_right:
+                hi = i - 1                    # a gave too many
+            elif b_left > a_right:
+                lo = i + 1                    # a gave too few
+            else:
+                if (m + n) % 2:
+                    return float(max(a_left, b_left))
+                return (max(a_left, b_left) + min(a_right, b_right)) / 2
+```
+
+Trace for `nums1 = [1, 4, 9]`, `nums2 = [2, 3, 5, 7, 8]`, so `a = [1, 4, 9]`, `b = [2, 3, 5, 7, 8]` and `half = 4`:
+
+| lo | hi | i | j | check |
+|---|---|---|---|---|
+| 0 | 3 | 1 | 3 | `b_left` 5 > `a_right` 4: `lo = 2` |
+| 2 | 3 | 2 | 2 | 4 ≤ 5 and 3 ≤ 9: cut found |
+
+With `i = 2` the left side is `1, 4` from `a` and `2, 3` from `b`, and the right side is `9` and `5, 7, 8`. The total is even, so the median is (max(4, 3) + min(9, 5)) / 2 = 4.5. An empty side of a cut counts as minus or plus infinity, so a cut at either end of an array never fails the check on that side.
+
+**Complexity:** O(log(min(m, n))) time, since the search runs over the m + 1 possible cuts in the shorter array. O(1) extra space.

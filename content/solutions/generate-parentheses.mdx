@@ -1,0 +1,111 @@
+---
+problem: generate-parentheses
+hook: "Open while openers remain; close only what is already open."
+entry: generateParenthesis
+harness: function
+compare: unordered
+# No large: n is at most 8, where even the Brute force's 65,536 candidates take well under a second, and the
+# answer for n = 8 has 1,430 strings to write out here.
+cases:
+  - args: [1]
+    expect: ["()"]
+  - args: [2]
+    expect: ["(())", "()()"]
+  - args: [3]
+    expect: ["((()))", "(()())", "(())()", "()(())", "()()()"]
+  - args: [4]
+    expect: ["(((())))", "((()()))", "((())())", "((()))()", "(()(()))", "(()()())", "(()())()", "(())(())", "(())()()", "()((()))", "()(()())", "()(())()", "()()(())", "()()()()"]
+---
+
+## Intuition
+
+Imagine writing the strings one character at a time with two rules on a sticky note. You may open a bracket as long as you still have openers left out of n. You may close a bracket only if more are open than closed, so there is something to close. Follow every choice the rules allow, like walking every branch of a maze, and back up one character after each dead end or finished string. Every string you finish is well formed, and the rules never let you start a broken one.
+
+## Brute force
+
+Build every string of `2n` brackets, then keep the ones whose running balance never goes below 0 and ends at 0.
+
+1. Grow `candidates` from the empty string, adding `(` and `)` to each, `2n` times.
+2. For each candidate, track `balance`: +1 for `(`, −1 for `)`.
+3. Stop the check if `balance` goes below 0; keep the candidate if `balance` ends at 0.
+
+```python
+class Solution:
+    def generateParenthesis(self, n: int) -> List[str]:
+        candidates = [""]
+        for _ in range(2 * n):
+            candidates = [c + ch for c in candidates for ch in "()"]
+        result = []
+        for c in candidates:
+            balance = 0
+            for ch in c:
+                balance += 1 if ch == "(" else -1
+                if balance < 0:
+                    break                     # a ")" with nothing open to close
+            if balance == 0:
+                result.append(c)
+        return result
+```
+
+Trace for `n = 1`:
+
+| c | balance when the check stops | kept? |
+|---|---|---|
+| `((` | 2 | no |
+| `()` | 0 | yes |
+| `)(` | -1 | no |
+| `))` | -1 | no |
+
+`)(` has as many openers as closers, but its balance dips below 0 at the first character, so the check rejects it.
+
+**Complexity:** O(4ⁿ · n) time: there are 2²ⁿ = 4ⁿ candidates, each built and checked in O(n). O(4ⁿ · n) space for `candidates`.
+
+**What's wasted:** a candidate that is already broken after its first character, such as one starting with `)`, is still completed in every possible way and only then thrown out. Checking the two rules while building, and refusing a character that breaks them, means broken strings are never made.
+
+## Optimal
+
+Build the string in `path` one character at a time, adding `(` while `opened < n` and `)` while `closed < opened`, and back up after each choice (backtracking).
+
+1. When `path` has `2n` characters, record it.
+2. If `opened < n`, push `(`, build the rest, then pop it.
+3. If `closed < opened`, push `)`, build the rest, then pop it.
+
+```python
+class Solution:
+    def generateParenthesis(self, n: int) -> List[str]:
+        result = []
+        path = []                             # the string so far, used as a stack
+
+        def build(opened: int, closed: int) -> None:
+            if len(path) == 2 * n:
+                result.append("".join(path))
+                return
+            if opened < n:
+                path.append("(")
+                build(opened + 1, closed)
+                path.pop()
+            if closed < opened:
+                path.append(")")
+                build(opened, closed + 1)
+                path.pop()
+
+        build(0, 0)
+        return result
+```
+
+Trace for `n = 2`, one row per call to `build`:
+
+| path | opened | closed | next |
+|---|---|---|---|
+| (empty) | 0 | 0 | `(` only |
+| `(` | 1 | 0 | `(` then `)` |
+| `((` | 2 | 0 | `)` only |
+| `(()` | 2 | 1 | `)` only |
+| `(())` | 2 | 2 | record |
+| `()` | 1 | 1 | `(` only |
+| `()(` | 2 | 1 | `)` only |
+| `()()` | 2 | 2 | record |
+
+After recording `(())` the calls return and pop back to `(`, which then tries its second choice, `)`. No call ever starts a broken string.
+
+**Complexity:** O(n · Cₙ) time, where Cₙ, the n-th Catalan number, is the number of answers (about 4ⁿ / (n^1.5 · √π)): every partial string leads to at least one answer, so there are at most 2n + 1 calls per answer, and each answer costs O(n) to join. O(n) extra space for `path` and the recursion stack, not counting the output.

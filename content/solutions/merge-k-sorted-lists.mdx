@@ -1,0 +1,119 @@
+---
+problem: merge-k-sorted-lists
+hook: "Heap the pile tops; refill from whichever pile just gave a card."
+entry: mergeKLists
+harness: custom
+# The argument is a list of linked lists, which the listnode type can't express (it converts one list),
+# so check builds each list, calls mergeKLists and reads the result back.
+check: |
+  def run(Solution, case):
+      def build(vals):
+          head = None
+          for v in reversed(vals):
+              head = ListNode(v, head)
+          return head
+      node = Solution().mergeKLists([build(vals) for vals in case['lists']])
+      got, total = [], sum(len(vals) for vals in case['lists'])
+      while node and len(got) <= total:
+          got.append(node.val)
+          node = node.next
+      assert got == case['expect'], f"expected {case['expect']}, got {got}"
+cases:
+  - lists: [[1, 4], [2, 3], [5]]
+    expect: [1, 2, 3, 4, 5]
+  - lists: []
+    expect: []
+  - lists: [[]]
+    expect: []
+  - lists: [[], [3]]
+    expect: [3]
+  - lists: [[1, 1], [1, 2]]
+    expect: [1, 1, 1, 2]
+  - lists: [[-3, 0], [-5, 8], [-4]]
+    expect: [-5, -4, -3, 0, 8]
+  - lists: [[2, 6, 7]]
+    expect: [2, 6, 7]
+---
+
+## Intuition
+
+Several sorted piles of numbered cards lie face up, smallest on top, and you want one sorted pile. The next card is always the smallest of the visible tops, so take it and the pile it came from shows a new top. Looking over every top each time is slow when there are many piles; instead keep the tops in a heap, which always hands you the smallest. After each pick, only one new card needs to join the heap: the new top of the pile you just took from.
+
+## Brute force
+
+Each time, look at the front node of every list, take the smallest, and step that list forward.
+
+1. Start a `dummy` node with `tail` on it.
+2. Scan all lists for the index `best` whose front node has the smallest value.
+3. If every list is empty, return `dummy.next`.
+4. Otherwise link that node after `tail` and move `lists[best]` to its next node.
+
+```python
+class Solution:
+    def mergeKLists(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+        dummy = tail = ListNode()
+        while True:
+            best = -1
+            for i, node in enumerate(lists):
+                if node and (best == -1 or node.val < lists[best].val):
+                    best = i
+            if best == -1:                # every list is used up
+                return dummy.next
+            tail.next = lists[best]
+            tail = tail.next
+            lists[best] = lists[best].next
+```
+
+Trace for `lists = [1 → 4, 2 → 3, 5]`:
+
+| front values | best | taken |
+|---|---|---|
+| 1, 2, 5 | 0 | 1 |
+| 4, 2, 5 | 1 | 2 |
+| 4, 3, 5 | 1 | 3 |
+| 4, (empty), 5 | 0 | 4 |
+| (empty), (empty), 5 | 2 | 5 |
+
+The merged list is `1 → 2 → 3 → 4 → 5`.
+
+**Complexity:** O(N · k) time for N nodes in k lists: every node taken costs a scan of all k fronts. O(1) extra space: the original nodes are relinked.
+
+**What's wasted:** between two picks only one front changes, yet each pick compares all k fronts again. A min-heap of the fronts keeps them ordered, so each pick and each replacement costs O(log k).
+
+## Optimal
+
+Keep the front node of each list in a min-heap; repeatedly pop the smallest, link it, and push the next node from the same list.
+
+1. Put `(node.val, i, node)` for the front `node` of each non-empty list `i` into `heap`.
+2. Pop the smallest entry and link its `node` after `tail`.
+3. If that node has a next node, push it with the same `i`.
+4. When `heap` is empty, return `dummy.next`.
+
+```python
+class Solution:
+    def mergeKLists(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+        heap = [(node.val, i, node) for i, node in enumerate(lists) if node]
+        heapify(heap)                     # i breaks ties, so nodes are never compared
+        dummy = tail = ListNode()
+        while heap:
+            val, i, node = heappop(heap)
+            tail.next = node
+            tail = node
+            if node.next:
+                heappush(heap, (node.next.val, i, node.next))
+        return dummy.next
+```
+
+Trace for `lists = [1 → 4, 2 → 3, 5]`, writing heap entries as `(val, i)`, smallest first:
+
+| popped | heap afterwards |
+|---|---|
+| (1, 0) | (2, 1), (4, 0), (5, 2) |
+| (2, 1) | (3, 1), (4, 0), (5, 2) |
+| (3, 1) | (4, 0), (5, 2) |
+| (4, 0) | (5, 2) |
+| (5, 2) | empty |
+
+When (1, 0) is popped, the next node of list 0, the 4, joins the heap. When (3, 1) is popped, list 1 has nothing left, so the heap shrinks.
+
+**Complexity:** O(N log k) time: each of the N nodes is pushed and popped once on a heap of at most k entries, plus O(k) to build it. O(k) extra space for `heap`.

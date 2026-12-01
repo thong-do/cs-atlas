@@ -1,0 +1,114 @@
+---
+problem: linked-list-cycle
+hook: "On a looped track, the faster runner laps the slower one."
+entry: hasCycle
+harness: custom
+# A cycle can't be written as a plain list, so each case gives the values and pos, the index the last node
+# links back to (-1 for no cycle), and check builds the nodes itself.
+check: |
+  def run(Solution, case):
+      nodes = [ListNode(v) for v in case['vals']]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      if nodes and case['pos'] >= 0:
+          nodes[-1].next = nodes[case['pos']]
+      got = Solution().hasCycle(nodes[0] if nodes else None)
+      assert got == case['expect'], f"expected {case['expect']}, got {got}"
+cases:
+  - vals: [1, 2, 3, 4]
+    pos: 1
+    expect: true
+  - vals: [1, 2, 3]
+    pos: -1
+    expect: false
+  - vals: []
+    pos: -1
+    expect: false
+  - vals: [5]
+    pos: -1
+    expect: false
+  - vals: [5]
+    pos: 0
+    expect: true
+  - vals: [8, 9]
+    pos: 0
+    expect: true
+  - vals: [1, 1, 1]
+    pos: -1
+    expect: false
+---
+
+## Intuition
+
+Two runners set off down a path, one jogging and one running twice as fast. If the path just ends, the fast runner reaches the end and you know there is no loop. If the path bends back into a loop, neither can leave it, and once both are going round, the fast one gains one step on the slow one with every step, so it must catch up from behind. Either the fast runner finds the end, or the two meet.
+
+## Brute force
+
+Walk the list and remember every node you've stood on; standing on one a second time means a loop.
+
+1. Start with an empty set, `seen`, and `curr` at the head.
+2. If `curr` is already in `seen`, return `True`.
+3. Otherwise add `curr` to `seen` and step to `curr.next`.
+4. If `curr` becomes `None`, the list ended: return `False`.
+
+```python
+class Solution:
+    def hasCycle(self, head: Optional[ListNode]) -> bool:
+        seen = set()                      # nodes themselves, not their values
+        curr = head
+        while curr:
+            if curr in seen:
+                return True
+            seen.add(curr)
+            curr = curr.next
+        return False
+```
+
+Trace for `1 → 2 → 3 → 4`, with node 4 linking back to node 2:
+
+| curr | curr in seen? |
+|---|---|
+| node 1 | no |
+| node 2 | no |
+| node 3 | no |
+| node 4 | no |
+| node 2 | yes, return `True` |
+
+`seen` stores nodes rather than values, so a list such as `1 → 1 → 1` with no loop is not mistaken for one.
+
+**Complexity:** O(n) time: each of the n nodes is added once, and with a loop the walk stops on the first node visited twice. O(n) extra space for `seen`.
+
+**What's wasted:** `seen` keeps every node just to recognise a repeat. A second pointer moving twice as fast detects the loop without remembering anything, because inside a loop it must catch up with the slow one.
+
+## Optimal
+
+Move `slow` one node and `fast` two nodes at a time (Floyd's fast and slow pointers); they meet only if there is a loop.
+
+1. Start `slow` and `fast` at the head.
+2. While `fast` and the node after it exist, move `slow` one step and `fast` two.
+3. If `slow` and `fast` are the same node, return `True`.
+4. If `fast` runs off the end, return `False`.
+
+```python
+class Solution:
+    def hasCycle(self, head: Optional[ListNode]) -> bool:
+        slow = fast = head
+        while fast and fast.next:
+            slow = slow.next
+            fast = fast.next.next
+            if slow is fast:              # same node, not just the same value
+                return True
+        return False
+```
+
+Trace for `1 → 2 → 3 → 4`, with node 4 linking back to node 2:
+
+| slow | fast | same node? |
+|---|---|---|
+| node 2 | node 3 | no |
+| node 3 | node 2 | no |
+| node 4 | node 4 | yes, return `True` |
+
+On the second row `fast` has gone round the loop and is one step behind `slow`; one more move closes that gap. Without the back link, `fast` would reach `None` and the answer would be `False`.
+
+**Complexity:** O(n) time. Without a loop, `fast` reaches the end within n / 2 moves. With one, `slow` enters the loop within n moves, and from then on the gap between them closes by one node per move, so they meet within one more lap, at most n moves. O(1) extra space.

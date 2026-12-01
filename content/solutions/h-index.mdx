@@ -1,0 +1,124 @@
+---
+problem: h-index
+hook: "Lower the bar from n until enough papers clear it."
+entry: hIndex
+harness: function
+cases:
+  - args: [[2, 7, 0, 5, 4]]
+    expect: 3
+  - args: [[0]]
+    expect: 0
+  - args: [[100]]
+    expect: 1
+  - args: [[0, 0, 0]]
+    expect: 0
+  - args: [[1, 1, 1, 1]]
+    expect: 1
+  - args: [[10, 8, 5, 4, 3]]
+    expect: 4
+  - args: [[1000, 1000]]
+    expect: 2
+# No large: LeetCode allows at most 5,000 papers, and the Brute force's 25 million checks at that size
+# finish in about 0.2 s, so no input of legal size separates it from the faster approaches.
+---
+
+## Intuition
+
+Think of a high-jump bar set at height h, where a paper clears the bar if it has at least h citations. You want the highest bar that at least h papers clear. Start with the bar at n, the number of papers, since h can't be more than that, and lower it one notch at a time. At each height, count the papers that clear it; the first height where the count reaches the height is the answer. Counting gets easy if you first sort the papers onto shelves by citation count.
+
+## Brute force
+
+Try every possible h from n down to 1, counting the papers with at least h citations each time.
+
+1. Let `n` be the number of papers and try each `h` from `n` down to 1.
+2. Count `papers`, the number of citation counts that are at least `h`.
+3. Return the first `h` where `papers` is at least `h`, or 0 if none is.
+
+```python
+class Solution:
+    def hIndex(self, citations: List[int]) -> int:
+        n = len(citations)
+        for h in range(n, 0, -1):
+            papers = sum(1 for c in citations if c >= h)
+            if papers >= h:
+                return h
+        return 0
+```
+
+Trace for `citations = [2, 7, 0, 5, 4]`:
+
+| h | papers | papers ≥ h? |
+|---|---|---|
+| 5 | 2 | no |
+| 4 | 3 | no |
+| 3 | 3 | yes, return 3 |
+
+**Complexity:** O(n²) time: up to n values of `h`, and each one scans all n papers. O(1) extra space.
+
+**What's wasted:** every `h` rescans the whole list to count the papers at or above it, although the papers that clear bar 4 also clear bar 3. With the papers in order from most cited down, one walk can count them as it goes.
+
+## Better
+
+Sort the counts from high to low, so the paper at position `h` is the (h + 1)-th most cited, and walk down while each paper still clears the bar its position sets.
+
+1. Sort `citations` from high to low into `ranked`.
+2. Start `h` at 0.
+3. While `ranked[h]` is at least `h + 1`, add one to `h`: the top `h + 1` papers all clear `h + 1`.
+4. Return `h` when a paper falls short or the list runs out.
+
+```python
+class Solution:
+    def hIndex(self, citations: List[int]) -> int:
+        ranked = sorted(citations, reverse=True)
+        h = 0
+        while h < len(ranked) and ranked[h] >= h + 1:
+            h += 1
+        return h
+```
+
+Trace for `citations = [2, 7, 0, 5, 4]`, so `ranked = [7, 5, 4, 2, 0]`:
+
+| h | ranked[h] | ranked[h] ≥ h + 1? |
+|---|---|---|
+| 0 | 7 | yes, `h` becomes 1 |
+| 1 | 5 | yes, `h` becomes 2 |
+| 2 | 4 | yes, `h` becomes 3 |
+| 3 | 2 | no, return 3 |
+
+**Complexity:** O(n log n) time for the sort, then O(n) for the walk. O(n) extra space for `ranked`.
+
+**What's wasted:** the sort puts every count in its exact order, including the difference between 1,000 and 5,000 citations. But the answer is at most n, so any count of n or more works the same as n. The counts that matter are whole numbers from 0 to n, which can be tallied on n + 1 shelves instead of sorted.
+
+## Optimal
+
+Tally the papers on shelves 0 to n by citation count, putting anything above n on shelf n, then lower the bar from n and keep a running total of the papers that clear it (counting sort).
+
+1. Make `count`, n + 1 zeros, and add one to `count[min(c, n)]` for each citation count `c`.
+2. Walk `h` from `n` down to 1, adding `count[h]` to `papers`.
+3. `papers` is now the number of papers with at least `h` citations: return `h` once it is at least `h`.
+4. If no `h` works, return 0.
+
+```python
+class Solution:
+    def hIndex(self, citations: List[int]) -> int:
+        n = len(citations)
+        count = [0] * (n + 1)
+        for c in citations:
+            count[min(c, n)] += 1       # n citations or more all count the same
+        papers = 0                      # papers with at least h citations
+        for h in range(n, 0, -1):
+            papers += count[h]
+            if papers >= h:
+                return h
+        return 0
+```
+
+Trace for `citations = [2, 7, 0, 5, 4]`, so `n = 5` and `count = [1, 0, 1, 0, 1, 2]` (the 7 and the 5 both land on shelf 5):
+
+| h | count[h] | papers | papers ≥ h? |
+|---|---|---|---|
+| 5 | 2 | 2 | no |
+| 4 | 1 | 3 | no |
+| 3 | 0 | 3 | yes, return 3 |
+
+**Complexity:** O(n) time: one pass to fill the shelves and at most one walk down them. O(n) extra space for `count`.

@@ -1,0 +1,106 @@
+---
+problem: house-robber-ii
+hook: "Break the ring twice: drop the first house, then the last."
+entry: rob
+harness: function
+cases:
+  - args: [[2, 3, 2]]
+    expect: 3
+  - args: [[1, 2, 3, 1]]
+    expect: 4
+  - args: [[2, 7, 9, 3, 1]]
+    expect: 11
+  - args: [[5]]
+    expect: 5
+  - args: [[1, 3]]
+    expect: 3
+  - args: [[0]]
+    expect: 0
+  - args: [[200, 3, 140, 20, 10]]
+    expect: 340
+# The first and last houses are both 400, so robbing the row as a straight line (11522) would be wrong here.
+large:
+  args: "[[400] + [(i * 53) % 401 for i in range(1, 99)] + [400]]"
+  expect: 11345
+---
+
+## Intuition
+
+The houses stand in a ring, so the first and the last are next-door neighbours and can't both be robbed. Whatever the best plan is, it leaves out the first house or it leaves out the last one (or both). So cut the ring into a straight street twice: once with the first house removed, once with the last house removed. Solve each street the ordinary way and keep the better total. A lone house is the one exception: it has no neighbour, so just take it.
+
+## Brute force
+
+Run the plain House Robber recursion on the two streets, houses `0` to `n - 2` and houses `1` to `n - 1`, and keep the larger result.
+
+1. With one house, return its cash.
+2. `best(i, last)` is the most money from houses `i` to `last`: skip house `i`, or rob it and jump to `i + 2`.
+3. Return the larger of `best(0, n - 2)` and `best(1, n - 1)`.
+
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        if len(nums) == 1:
+            return nums[0]
+
+        def best(i: int, last: int) -> int:     # most money from houses i..last
+            if i > last:
+                return 0
+            return max(best(i + 1, last), nums[i] + best(i + 2, last))
+
+        n = len(nums)
+        return max(best(0, n - 2), best(1, n - 1))
+```
+
+Trace for `nums = [2, 7, 9, 3, 1]`:
+
+| call | houses | returns | calls made |
+|---|---|---|---|
+| best(0, 3) | 2, 7, 9, 3 | 11 | 15 |
+| best(1, 4) | 7, 9, 3, 1 | 10 | 15 |
+
+The answer is 11 (rob 2 and 9). As a straight street, 2 + 9 + 1 = 12 would win, but houses 0 and 4 touch in the ring.
+
+**Complexity:** O(φⁿ) time, where φ ≈ 1.618: each street is the exponential House Robber recursion. O(n) stack space.
+
+**What's wasted:** inside each street, `best(i, last)` is recomputed in every branch that reaches house `i`, though it never changes. A single pass along the street can compute each house's best total once.
+
+## Optimal
+
+Solve each street with one pass and two rolling totals, `prev2` and `prev1`, then keep the better street.
+
+1. With one house, return its cash.
+2. `line(houses)` walks a street once: `prev1` becomes the larger of skipping (`prev1`) and robbing (`prev2 + x`).
+3. Run `line` on `nums[:-1]` (no last house) and on `nums[1:]` (no first house).
+4. Return the larger result.
+
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        if len(nums) == 1:
+            return nums[0]
+
+        def line(houses: List[int]) -> int:
+            prev2 = prev1 = 0        # best total up to two houses back, and one house back
+            for x in houses:
+                prev2, prev1 = prev1, max(prev1, prev2 + x)
+            return prev1
+
+        return max(line(nums[:-1]), line(nums[1:]))
+```
+
+Trace for `nums = [2, 7, 9, 3, 1]`, values after each update:
+
+| houses | x | prev2 | prev1 |
+|---|---|---|---|
+| `nums[:-1]` | 2 | 0 | 2 |
+| | 7 | 2 | 7 |
+| | 9 | 7 | 11 |
+| | 3 | 11 | 11 |
+| `nums[1:]` | 7 | 0 | 7 |
+| | 9 | 7 | 9 |
+| | 3 | 9 | 10 |
+| | 1 | 10 | 10 |
+
+The first street ends at 11 and the second at 10, so the answer is 11.
+
+**Complexity:** O(n) time: two passes of n − 1 houses. O(n) extra space for the two slices; walking index ranges instead of slicing would make it O(1).

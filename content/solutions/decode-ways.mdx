@@ -1,0 +1,113 @@
+---
+problem: decode-ways
+hook: "Bite off one digit or two; a zero never leads a bite."
+entry: numDecodings
+harness: function
+cases:
+  - args: ["12"]
+    expect: 2
+  - args: ["226"]
+    expect: 3
+  - args: ["06"]
+    expect: 0
+  - args: ["0"]
+    expect: 0
+  - args: ["10"]
+    expect: 1
+  - args: ["27"]
+    expect: 1
+  - args: ["2101"]
+    expect: 1
+  - args: ["100"]
+    expect: 0
+  - args: ["11106"]
+    expect: 2
+  - args: ["1"]
+    expect: 1
+# The Brute force needs over 100 billion calls here; the nines after the 44 ones keep the answer inside 32 bits.
+large:
+  args: "['1' * 44 + '9' * 56]"
+  expect: 1836311903
+---
+
+## Intuition
+
+Read the digits from the left, taking bites. Each bite is one digit (1 to 9) or two digits (10 to 26), and a bite can never start with 0. So the number of ways to read the rest of the string from some position is the ways after a one-digit bite plus the ways after a two-digit bite, whenever that bite is allowed. Fill this in from the right end backwards, where the empty tail counts as one way, and every position only needs the two positions after it.
+
+## Brute force
+
+Let `count(i)` be the number of ways to read `s[i:]`, and try both bites at every position with recursion.
+
+1. At the end of the string there is one way: return 1.
+2. If `s[i]` is `'0'`, no bite can start here: return 0.
+3. Otherwise add `count(i + 1)`, and also `count(i + 2)` when the two digits make at most 26.
+4. Return `count(0)`.
+
+```python
+class Solution:
+    def numDecodings(self, s: str) -> int:
+        def count(i: int) -> int:        # ways to read s[i:]
+            if i == len(s):
+                return 1
+            if s[i] == '0':
+                return 0
+            ways = count(i + 1)          # one-digit bite
+            if i + 1 < len(s) and int(s[i:i + 2]) <= 26:   # s[i] isn't '0', so this is 10..26
+                ways += count(i + 2)     # two-digit bite
+            return ways
+
+        return count(0)
+```
+
+Trace for `s = "1111"`:
+
+| i | count(i) | times called |
+|---|---|---|
+| 0 | 5 | 1 |
+| 1 | 3 | 1 |
+| 2 | 2 | 2 |
+| 3 | 1 | 3 |
+| 4 | 1 | 5 |
+
+12 calls for four digits: the tail from position 3 is counted three separate times, and the empty end five. A string of 44 ones takes about 3 billion calls.
+
+**Complexity:** O(φⁿ) time in the worst case, where φ ≈ 1.618: on a run of 1s every position branches twice, like Fibonacci. O(n) stack space.
+
+**What's wasted:** `count(i)` depends only on `i`, yet each tail is recounted in every branch that reaches it. Going from the right, each position needs only the counts for the next two positions.
+
+## Optimal
+
+Walk from the right end to the left, keeping the counts for the next two positions in `one` and `two`.
+
+1. Start with `one = 1` (the empty tail) and `two = 0` (nothing beyond it).
+2. At each `i` from the right, `ways` is 0 if `s[i]` is `'0'`.
+3. Otherwise `ways` is `one`, plus `two` if the two digits from `i` make at most 26.
+4. Shift along: `two` takes the old `one`, and `one` takes `ways`. After the loop, return `one`.
+
+```python
+class Solution:
+    def numDecodings(self, s: str) -> int:
+        one, two = 1, 0              # ways to read s[i + 1:] and s[i + 2:]
+        for i in range(len(s) - 1, -1, -1):
+            if s[i] == '0':
+                ways = 0
+            else:
+                ways = one
+                if i + 1 < len(s) and int(s[i:i + 2]) <= 26:
+                    ways += two
+            one, two = ways, one
+        return one
+```
+
+Trace for `s = "2101"`, with `one` and `two` after the shift:
+
+| i | s[i] | ways | one | two |
+|---|---|---|---|---|
+| 3 | 1 | 1 | 1 | 1 |
+| 2 | 0 | 0 | 0 | 1 |
+| 1 | 1 | 1 | 1 | 0 |
+| 0 | 2 | 1 | 1 | 1 |
+
+At `i = 1` the one-digit bite leaves `"01"`, which can't be read (0 ways), but the bite `"10"` leaves `"1"` (1 way). At `i = 0`, `"21"` is a valid bite but leaves `"01"` again, so only `"2"` counts. The answer is 1: `2 10 1`.
+
+**Complexity:** O(n) time, constant work per digit. O(1) space.

@@ -1,0 +1,120 @@
+---
+problem: regular-expression-matching
+hook: "A starred letter either bows out or eats one more matching character."
+entry: isMatch
+harness: function
+cases:
+  - args: ["aa", "a"]
+    expect: false
+  - args: ["aa", "a*"]
+    expect: true
+  - args: ["ab", ".*"]
+    expect: true
+  - args: ["aab", "c*a*b"]
+    expect: true
+  - args: ["mississippi", "mis*is*p*."]
+    expect: false
+  - args: ["a", "ab*"]
+    expect: true
+  - args: ["ab", ".*c"]
+    expect: false
+  - args: ["aaa", "a*a"]
+    expect: true
+  - args: ["a", "."]
+    expect: true
+  - args: ["ab", "a"]
+    expect: false
+  - args: ["a", "a*a*b*"]
+    expect: true
+# A b followed by nineteen a's against ten starred a's: the Brute force tries every way of sharing the a's among the
+# stars before it reaches the b, about 50 million calls (about 4 s here).
+large:
+  args: "['b' + 'a' * 19, 'a*' * 10]"
+  expect: false
+---
+
+## Intuition
+
+Think of checking a stamp pattern against a printed strip, working back from the right-hand end of both. A plain letter or a dot on the stamp must cover exactly one printed character that it fits. A letter with a star has two choices: bow out and cover nothing, or cover one fitting character and stay where it is, ready to cover another. So "does this much of the strip match this much of the stamp?" only ever depends on two lengths, one for each, and the answers fit in a table filled from the empty beginnings outward.
+
+## Brute force
+
+Let `match(i, j)` say whether the first `i` characters of `s` match the first `j` of `p`, and follow both choices of every star with recursion.
+
+1. With no pattern left, it matches only if no text is left either.
+2. If the last pattern piece `p[j - 1]` is a star, try bowing out, `match(i, j - 2)`, or, if `s[i - 1]` `fits` the starred letter, covering it and staying: `match(i - 1, j)`.
+3. Otherwise `s[i - 1]` must `fit` `p[j - 1]`, and both move back: `match(i - 1, j - 1)`.
+4. Start from the full strings, `match(len(s), len(p))`.
+
+```python
+class Solution:
+    def isMatch(self, s: str, p: str) -> bool:
+        def fits(c: str, q: str) -> bool:    # does pattern letter q accept text character c?
+            return q == '.' or q == c
+
+        def match(i: int, j: int) -> bool:   # does s[:i] match p[:j]?
+            if j == 0:
+                return i == 0
+            if p[j - 1] == '*':              # p[j - 2] is the starred letter
+                return match(i, j - 2) or (i > 0 and fits(s[i - 1], p[j - 2]) and match(i - 1, j))
+            return i > 0 and fits(s[i - 1], p[j - 1]) and match(i - 1, j - 1)
+
+        return match(len(s), len(p))
+```
+
+Trace for `s = "aaa"`, `p = "ba*a*"`, listing every question asked more than once:
+
+| i | j | question | times called |
+|---|---|---|---|
+| 2 | 3 | "aa" vs "ba*" | 2 |
+| 2 | 1 | "aa" vs "b" | 2 |
+| 1 | 3 | "a" vs "ba*" | 3 |
+| 1 | 1 | "a" vs "b" | 3 |
+| 0 | 3 | "" vs "ba*" | 4 |
+| 0 | 1 | "" vs "b" | 4 |
+
+The answer is `False` after 24 calls: each way of sharing the a's between the two stars asks the same leftover questions before failing on the `b`. With a `b` and 2k − 1 a's against k starred a's, k = 7 takes 193,799 calls.
+
+**Complexity:** exponential time in the worst case: several stars that can each cover the same run of letters try every way of sharing it out. O(m + n) stack space for text length m and pattern length n.
+
+**What's wasted:** "a" vs "ba*" is answered three times, and its answer depends only on the two lengths `i` and `j`. There are only (m + 1) × (n + 1) such pairs, and each depends only on pairs with a shorter text or a shorter pattern.
+
+## Optimal
+
+Fill a table `dp`, where `dp[i][j]` says whether `s[:i]` matches `p[:j]`, row by row from the empty prefixes.
+
+1. `dp[0][0]` is `True`: empty text matches empty pattern. The rest of column 0 stays `False`.
+2. For each cell with `j > 0`, look at the last pattern piece `p[j - 1]`.
+3. If it is a star, `dp[i][j]` is `dp[i][j - 2]` (bow out), or `dp[i - 1][j]` when `s[i - 1]` fits the starred letter (cover one more).
+4. Otherwise `dp[i][j]` is `dp[i - 1][j - 1]` when `s[i - 1]` fits `p[j - 1]`. Return `dp[m][n]`.
+
+```python
+class Solution:
+    def isMatch(self, s: str, p: str) -> bool:
+        def fits(c: str, q: str) -> bool:    # does pattern letter q accept text character c?
+            return q == '.' or q == c
+
+        m, n = len(s), len(p)
+        dp = [[False] * (n + 1) for _ in range(m + 1)]   # dp[i][j]: does s[:i] match p[:j]?
+        dp[0][0] = True
+        for i in range(m + 1):
+            for j in range(1, n + 1):
+                if p[j - 1] == '*':
+                    dp[i][j] = dp[i][j - 2] or (i > 0 and fits(s[i - 1], p[j - 2]) and dp[i - 1][j])
+                else:
+                    dp[i][j] = i > 0 and fits(s[i - 1], p[j - 1]) and dp[i - 1][j - 1]
+        return dp[m][n]
+```
+
+Trace for `s = "aab"`, `p = "a*b"`, the filled table (rows are prefixes of `s`, columns prefixes of `p`; T is `True`, F is `False`):
+
+| | "" | a | a* | a*b |
+|---|---|---|---|---|
+| "" | T | F | T | F |
+| a | F | T | T | F |
+| aa | F | F | T | F |
+| aab | F | F | F | T |
+
+`dp[0][2]` ("" vs "a*") is `True` by bowing out to `dp[0][0]`. Down the `a*` column, each `a` is covered by reading the row above. The final `b` fits, so `dp[3][3]` copies the diagonal `dp[2][2]`, which is `True`. The answer is `True`.
+
+**Complexity:** O(m · n) time, constant work per cell. O(m · n) space for `dp`.

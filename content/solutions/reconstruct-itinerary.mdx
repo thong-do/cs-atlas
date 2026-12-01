@@ -1,0 +1,120 @@
+---
+problem: reconstruct-itinerary
+hook: "Where you get stuck is where the trip ends: write it last."
+entry: findItinerary
+harness: function
+cases:
+  - args: [[["MUC", "LHR"], ["JFK", "MUC"], ["SFO", "SJC"], ["LHR", "SFO"]]]
+    expect: ["JFK", "MUC", "LHR", "SFO", "SJC"]
+  - args: [[["JFK", "SFO"], ["JFK", "ATL"], ["SFO", "ATL"], ["ATL", "JFK"], ["ATL", "SFO"]]]
+    expect: ["JFK", "ATL", "JFK", "SFO", "ATL", "SFO"]
+  - args: [[["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]]
+    expect: ["JFK", "NRT", "JFK", "KUL"]
+  - args: [[["JFK", "AAA"]]]
+    expect: ["JFK", "AAA"]
+  - args: [[["JFK", "AAA"], ["AAA", "JFK"], ["JFK", "AAA"]]]
+    expect: ["JFK", "AAA", "JFK", "AAA"]
+  - args: [[["JFK", "AAA"], ["AAA", "JFK"], ["JFK", "BBB"], ["JFK", "CCC"], ["CCC", "JFK"]]]
+    expect: ["JFK", "AAA", "JFK", "CCC", "JFK", "BBB"]
+# The alphabetically first ticket from JFK goes to HUB, but the round trip to KEY must be flown first. The Brute
+# force only finds that out after trying all 12! orders of the twelve HUB loops.
+large:
+  args: "[[['JFK', 'HUB'], ['JFK', 'KEY'], ['KEY', 'JFK']] + [['HUB', 'CA' + ch] for ch in 'ABCDEFGHIJKL'] + [['CA' + ch, 'HUB'] for ch in 'ABCDEFGHIJKL']]"
+  expect: ["JFK", "KEY", "JFK", "HUB", "CAA", "HUB", "CAB", "HUB", "CAC", "HUB", "CAD", "HUB", "CAE", "HUB", "CAF", "HUB", "CAG", "HUB", "CAH", "HUB", "CAI", "HUB", "CAJ", "HUB", "CAK", "HUB", "CAL", "HUB"]
+---
+
+## Intuition
+
+Spread the tickets on a table and start walking from JFK, always using the alphabetically first unused ticket out of where you stand. Sometimes you get stuck at an airport with no tickets left. The trip must use every ticket, so the place you get stuck can only be the very end of the trip; write it at the end of the list and step back one airport. If that airport still has unused tickets, they form a loop that comes back to it, and you walk that loop the same way, writing airports as you get stuck. The list, read backwards, is the trip.
+
+## Brute force
+
+Try tickets in alphabetical order and backtrack whenever a partial route gets stuck before using every ticket.
+
+1. List each airport's destinations, sorted, in `targets`, and start `route` at JFK.
+2. `extend()` succeeds once `route` holds every ticket plus the start.
+3. Otherwise try each destination from the last airport: take its ticket, recurse, and on failure put the ticket back.
+
+```python
+class Solution:
+    def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+        targets = defaultdict(list)
+        for a, b in sorted(tickets):
+            targets[a].append(b)
+        route = ['JFK']
+
+        def extend() -> bool:
+            if len(route) == len(tickets) + 1:
+                return True
+            options = targets[route[-1]]
+            for i in range(len(options)):
+                nxt = options.pop(i)         # use this ticket
+                route.append(nxt)
+                if extend():
+                    return True
+                route.pop()                  # dead end: give the ticket back
+                options.insert(i, nxt)
+            return False
+
+        extend()
+        return route
+```
+
+Trace for `tickets = [["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]`:
+
+| move | route afterwards |
+|---|---|
+| fly to KUL | JFK, KUL |
+| stuck: back | JFK |
+| fly to NRT | JFK, NRT |
+| fly to JFK | JFK, NRT, JFK |
+| fly to KUL | JFK, NRT, JFK, KUL |
+
+KUL comes first alphabetically but is a dead end with two tickets unused, so the search undoes it and tries NRT.
+
+**Complexity:** exponential time in the worst case: a dead end discovered late makes the search retry every order of the loops before it (the `large` case has 12! of them). Sorting is O(E log E) for E tickets. O(E) space for the route and the recursion stack.
+
+**What's wasted:** a dead end throws away the whole partial route and retries it in a new order, even though the stuck airport is exactly where some valid trip must finish. Keeping that airport as the end, instead of undoing it, means no ticket ever needs to be tried twice.
+
+## Optimal
+
+Walk depth-first, using each ticket once in alphabetical order, and add an airport to `route` only when it has no tickets left; reverse at the end (Hierholzer's algorithm).
+
+1. Sort the tickets in reverse, so `targets[a].pop()` hands out the alphabetically first destination.
+2. `visit(airport)`: while `airport` has tickets, pop one and `visit` its destination.
+3. When `airport` runs out, append it to `route`.
+4. Call `visit('JFK')` and return `route` reversed.
+
+```python
+class Solution:
+    def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+        targets = defaultdict(list)
+        for a, b in sorted(tickets, reverse=True):
+            targets[a].append(b)         # each list is in reverse order, so pop() gives the smallest
+        route = []
+
+        def visit(airport: str) -> None:
+            while targets[airport]:
+                visit(targets[airport].pop())
+            route.append(airport)        # no tickets left here
+
+        visit('JFK')
+        return route[::-1]
+```
+
+Trace for the same tickets:
+
+| event | airport | route afterwards |
+|---|---|---|
+| enter | JFK | – |
+| enter | KUL | – |
+| stuck | KUL | KUL |
+| enter | NRT | KUL |
+| enter | JFK | KUL |
+| stuck | JFK | KUL, JFK |
+| stuck | NRT | KUL, JFK, NRT |
+| stuck | JFK | KUL, JFK, NRT, JFK |
+
+The walk hits the dead end KUL first, and it simply becomes the last stop. Reversed, `route` is `JFK, NRT, JFK, KUL`.
+
+**Complexity:** O(E log E) time: the sort, then every ticket is popped exactly once. O(E) space for `targets`, `route` and the recursion stack.

@@ -1,0 +1,112 @@
+---
+problem: edit-distance
+hook: "Fix the last letters first: free if equal, else cheapest of three."
+entry: minDistance
+harness: function
+cases:
+  - args: ["horse", "ros"]
+    expect: 3
+  - args: ["intention", "execution"]
+    expect: 5
+  - args: ["", ""]
+    expect: 0
+  - args: ["", "abc"]
+    expect: 3
+  - args: ["abc", ""]
+    expect: 3
+  - args: ["kite", "bit"]
+    expect: 2
+  - args: ["a", "a"]
+    expect: 0
+  - args: ["ab", "ba"]
+    expect: 2
+large:
+  args: "[''.join(chr(97 + (i * i * 5 + i) % 26) for i in range(500)), ''.join(chr(97 + (i * i * 3 + 7 * i) % 26) for i in range(500))]"
+  expect: 384
+---
+
+## Intuition
+
+Picture fixing a mistyped word with three keys, delete, insert and overwrite, each press costing one. Work from the end: if the last letters already agree, leave them and fix the rest; if not, the cheapest fix ends with deleting the typed word's last letter, inserting the target's last letter, or overwriting one with the other. Each of these leaves a smaller pair of prefixes to fix, so the answers fit in a table with one row per prefix of the first word and one column per prefix of the second. Turning a word into nothing, or nothing into a word, costs its length, which fills the first row and column.
+
+## Brute force
+
+Let `dist(i, j)` be the fewest edits that turn `word1[:i]` into `word2[:j]`, and try the three edits with recursion.
+
+1. If either prefix is empty, the cost is the other prefix's length.
+2. If the last letters match, return `dist(i - 1, j - 1)`.
+3. Otherwise return 1 plus the smallest of `dist(i - 1, j)` (delete), `dist(i, j - 1)` (insert) and `dist(i - 1, j - 1)` (replace).
+4. Start from the full words.
+
+```python
+class Solution:
+    def minDistance(self, word1: str, word2: str) -> int:
+        def dist(i: int, j: int) -> int:     # edits to turn word1[:i] into word2[:j]
+            if i == 0:
+                return j                     # insert all of word2[:j]
+            if j == 0:
+                return i                     # delete all of word1[:i]
+            if word1[i - 1] == word2[j - 1]:
+                return dist(i - 1, j - 1)
+            return 1 + min(dist(i - 1, j),       # delete word1's last letter
+                           dist(i, j - 1),       # insert word2's last letter
+                           dist(i - 1, j - 1))   # replace one with the other
+
+        return dist(len(word1), len(word2))
+```
+
+Trace for `word1 = "abc"`, `word2 = "xyz"`, which share no letter, counting how often each `(i, j)` is asked for:
+
+| i \ j | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| 0 | 13 | 18 | 6 | 1 |
+| 1 | 18 | 13 | 5 | 1 |
+| 2 | 6 | 5 | 3 | 1 |
+| 3 | 1 | 1 | 1 | 1 |
+
+94 calls to return 3. Every mismatch branches three ways: two 8-letter words with no common letter take 398,593 calls.
+
+**Complexity:** O(3^(m+n)) time in the worst case for words of lengths m and n, since each mismatch branches three ways and a branch can last m + n calls. O(m + n) stack space.
+
+**What's wasted:** `dist(1, 1)`, "turn `a` into `x`", is worked out 13 times above. There are only (m + 1) × (n + 1) pairs of prefixes, and each needs only its three neighbours above, to the left and diagonally.
+
+## Optimal
+
+Fill a table `dp`, where `dp[i][j]` is the fewest edits that turn `word1[:i]` into `word2[:j]`, row by row.
+
+1. Fill row 0 with 0 to n (insertions) and column 0 with 0 to m (deletions).
+2. If `word1[i - 1] == word2[j - 1]`, copy the diagonal: `dp[i][j] = dp[i - 1][j - 1]`.
+3. Otherwise `dp[i][j]` is 1 plus the smallest of the cell above, the cell to the left and the diagonal.
+4. Return `dp[m][n]`.
+
+```python
+class Solution:
+    def minDistance(self, word1: str, word2: str) -> int:
+        m, n = len(word1), len(word2)
+        dp = [[0] * (n + 1) for _ in range(m + 1)]   # dp[i][j]: edits to turn word1[:i] into word2[:j]
+        for i in range(m + 1):
+            dp[i][0] = i
+        for j in range(n + 1):
+            dp[0][j] = j
+        for i in range(1, m + 1):
+            for j in range(1, n + 1):
+                if word1[i - 1] == word2[j - 1]:
+                    dp[i][j] = dp[i - 1][j - 1]
+                else:
+                    dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
+        return dp[m][n]
+```
+
+Trace for `word1 = "kite"`, `word2 = "bit"`, the filled table (rows are prefixes of `word1`, columns of `word2`):
+
+| | "" | b | i | t |
+|---|---|---|---|---|
+| "" | 0 | 1 | 2 | 3 |
+| k | 1 | 1 | 2 | 3 |
+| i | 2 | 2 | 1 | 2 |
+| t | 3 | 3 | 2 | 1 |
+| e | 4 | 4 | 3 | 2 |
+
+`dp[1][1] = 1` replaces `k` with `b`; the matching `i` and `t` copy their diagonals, so `dp[3][3]` stays 1; the `e` costs one deletion, `dp[4][3] = 1 + dp[3][3] = 2`. The answer is 2.
+
+**Complexity:** O(m · n) time, constant work per cell. O(m · n) space for `dp`; two rows would be enough for the value alone.

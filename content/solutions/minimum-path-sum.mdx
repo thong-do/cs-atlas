@@ -1,0 +1,107 @@
+---
+problem: minimum-path-sum
+hook: "Each booth costs its toll plus the cheaper of above and left."
+entry: minPathSum
+harness: function
+cases:
+  - args: [[[1, 3, 1], [1, 5, 1], [4, 2, 1]]]
+    expect: 7
+  - args: [[[1, 2, 3], [4, 5, 6]]]
+    expect: 12
+  - args: [[[5]]]
+    expect: 5
+  - args: [[[1, 2, 3]]]
+    expect: 6
+  - args: [[[1], [2], [3]]]
+    expect: 6
+  - args: [[[0, 0], [0, 0]]]
+    expect: 0
+  - args: [[[1, 5, 1], [2, 7, 1], [3, 1, 2]]]
+    expect: 9
+  - args: [[[1, 9, 9, 9], [1, 1, 1, 1], [9, 9, 9, 1]]]
+    expect: 6
+large:
+  args: "[[[((r * 31 + c * 17) * (r + c + 1)) % 201 for c in range(200)] for r in range(200)]]"
+  expect: 19275
+---
+
+## Intuition
+
+Think of a grid of toll booths that you cross from the top-left corner to the bottom-right, moving only right or down, paying every booth you pass. The cheapest way into any booth came either from the booth above it or the booth to its left, whichever was cheaper to reach, plus this booth's own toll. Along the top row and the left column there is only one way in. Fill in the cheapest cost for every booth row by row, and the last one is the answer.
+
+## Brute force
+
+Let `cheapest(r, c)` be the smallest sum of a route into cell `(r, c)`, and compute it from the cell above and the cell to the left with recursion.
+
+1. The start cell costs just `grid[0][0]`.
+2. Otherwise take the smaller of `cheapest(r - 1, c)` and `cheapest(r, c - 1)`, using only neighbours inside the grid.
+3. Add `grid[r][c]`, and start from the bottom-right cell.
+
+```python
+class Solution:
+    def minPathSum(self, grid: List[List[int]]) -> int:
+        def cheapest(r: int, c: int) -> int:     # smallest route sum into (r, c), both ends included
+            if r == 0 and c == 0:
+                return grid[0][0]
+            best = float('inf')
+            if r > 0:
+                best = min(best, cheapest(r - 1, c))
+            if c > 0:
+                best = min(best, cheapest(r, c - 1))
+            return grid[r][c] + best
+
+        return cheapest(len(grid) - 1, len(grid[0]) - 1)
+```
+
+Trace for `grid = [[1, 5, 1], [2, 7, 1], [3, 1, 2]]`, counting how often each cell is asked for:
+
+| r \ c | 0 | 1 | 2 |
+|---|---|---|---|
+| 0 | 6 | 3 | 1 |
+| 1 | 3 | 2 | 1 |
+| 2 | 1 | 1 | 1 |
+
+19 calls for a 3 × 3 grid, and the start cell is reached six times, once per route. The answer is 9.
+
+**Complexity:** O(C(m + n − 2, m − 1)) time for an m × n grid, since every route into the corner is walked separately. O(m + n) stack space for one route's worth of calls.
+
+**What's wasted:** each cell's cheapest cost is the same however you got to ask for it, yet it is recomputed for every route through it. Computed row by row, each cell needs only two cells that are already finished.
+
+## Optimal
+
+Fill a table `dp`, where `dp[r][c]` is the cheapest route sum into `(r, c)`, row by row from the top-left.
+
+1. `dp[0][0]` is `grid[0][0]`.
+2. In the top row add the toll to the cell on the left; in the left column, to the cell above.
+3. Everywhere else, `dp[r][c]` is the smaller of the cell above and the cell to the left, plus `grid[r][c]`.
+4. Return the bottom-right entry.
+
+```python
+class Solution:
+    def minPathSum(self, grid: List[List[int]]) -> int:
+        m, n = len(grid), len(grid[0])
+        dp = [[0] * n for _ in range(m)]         # dp[r][c]: smallest route sum into (r, c)
+        for r in range(m):
+            for c in range(n):
+                if r == 0 and c == 0:
+                    dp[r][c] = grid[0][0]
+                elif r == 0:
+                    dp[r][c] = dp[r][c - 1] + grid[r][c]
+                elif c == 0:
+                    dp[r][c] = dp[r - 1][c] + grid[r][c]
+                else:
+                    dp[r][c] = min(dp[r - 1][c], dp[r][c - 1]) + grid[r][c]
+        return dp[m - 1][n - 1]
+```
+
+Trace for the same grid, the filled table:
+
+| r \ c | 0 | 1 | 2 |
+|---|---|---|---|
+| 0 | 1 | 6 | 7 |
+| 1 | 3 | 10 | 8 |
+| 2 | 6 | 7 | 9 |
+
+At the corner, `dp[2][2] = min(8, 7) + 2 = 9`: arriving from the left, along the route 1, 2, 3, 1, 2, beats arriving from above.
+
+**Complexity:** O(m · n) time, one comparison per cell. O(m · n) space for `dp`; keeping only the previous row would bring it down to O(n).

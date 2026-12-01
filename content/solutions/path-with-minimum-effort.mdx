@@ -1,0 +1,122 @@
+---
+problem: path-with-minimum-effort
+hook: "A route costs its steepest step; always extend the gentlest route."
+entry: minimumEffortPath
+harness: function
+cases:
+  - args: [[[1, 2, 2], [3, 8, 2], [5, 3, 5]]]
+    expect: 2
+  - args: [[[1, 2, 3], [3, 8, 4], [5, 3, 5]]]
+    expect: 1
+  - args: [[[1, 2, 1, 1, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 2, 1, 2, 1], [1, 1, 1, 2, 1]]]
+    expect: 0
+  - args: [[[7]]]
+    expect: 0
+  - args: [[[1, 10, 6], [2, 3, 7]]]
+    expect: 4
+  - args: [[[1, 1000000]]]
+    expect: 999999
+  - args: [[[5], [1], [9]]]
+    expect: 8
+  - args: [[[1, 100, 100]]]
+    expect: 99
+# A 100 x 100 grid of scattered heights: about 13,800 different step sizes, and the Brute force runs a full search
+# for over 7,000 of them.
+large:
+  args: "[[[((r * 100 + c) ** 2 * 31337 + (r * 100 + c) * 7919) % 1000000 + 1 for c in range(100)] for r in range(100)]]"
+  expect: 346092
+---
+
+## Intuition
+
+Think of a hiker who only cares about the single steepest step of the walk, not its length. Asked "can you get across if no step is steeper than this?", the hiker could just try it. Better: spread out from the start like a stain, always growing next along the gentlest route found so far, where a route's cost is its steepest step. A cell's cost is final the first time the stain reaches it, because every route still waiting is at least as steep. The cost when the stain reaches the far corner is the answer.
+
+## Brute force
+
+Try every possible effort limit from smallest to largest, and for each one search the grid using only steps within the limit.
+
+1. Collect every height difference between neighbouring cells, plus 0, into `steps`.
+2. For each `limit` in sorted order, run a BFS from the top-left using only steps of at most `limit`.
+3. The first `limit` whose search reaches the bottom-right cell is the answer.
+
+```python
+class Solution:
+    def minimumEffortPath(self, heights: List[List[int]]) -> int:
+        rows, cols = len(heights), len(heights[0])
+        steps = {0}
+        for r in range(rows):
+            for c in range(cols):
+                if r + 1 < rows:
+                    steps.add(abs(heights[r][c] - heights[r + 1][c]))
+                if c + 1 < cols:
+                    steps.add(abs(heights[r][c] - heights[r][c + 1]))
+        for limit in sorted(steps):
+            seen = {(0, 0)}
+            queue = deque([(0, 0)])
+            while queue:
+                r, c = queue.popleft()
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if (0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen
+                            and abs(heights[nr][nc] - heights[r][c]) <= limit):
+                        seen.add((nr, nc))
+                        queue.append((nr, nc))
+            if (rows - 1, cols - 1) in seen:
+                return limit
+```
+
+Trace for `heights = [[1, 10, 6], [2, 3, 7]]`, so `steps = {0, 1, 4, 7, 9}`:
+
+| limit | cells reached | corner reached? |
+|---|---|---|
+| 0 | 1 | no |
+| 1 | 3 | no |
+| 4 | 6 | yes: return 4 |
+
+The answer is 4: down to 2, right to 3, right to 7 (a step of 4), up to 6.
+
+**Complexity:** O(D · m · n) time for an m × n grid with D different step sizes, up to about 2mn: one full BFS per limit tried, after an O(D log D) sort. O(m · n) space for `steps`, `seen` and the queue.
+
+**What's wasted:** each new limit starts its search from scratch, re-walking every cell the smaller limits had already reached. The search could instead keep what it has and only stretch past the gentlest step on its edge.
+
+## Optimal
+
+Run Dijkstra where a route's cost is its steepest step: pop the cell with the smallest `effort` from a min-heap, and push each neighbour with `max(e, step)`.
+
+1. Set `effort[0][0] = 0`, every other `effort` to infinity, and start the heap with `(0, 0, 0)`.
+2. Pop the smallest `(e, r, c)`; if it is the bottom-right cell, return `e`.
+3. Skip it if `e` is above `effort[r][c]`: a gentler route got there first.
+4. For each neighbour, `step = max(e, height difference)`; if that beats its `effort`, record it and push it.
+
+```python
+class Solution:
+    def minimumEffortPath(self, heights: List[List[int]]) -> int:
+        rows, cols = len(heights), len(heights[0])
+        effort = [[float('inf')] * cols for _ in range(rows)]   # steepest step on the gentlest known route
+        effort[0][0] = 0
+        heap = [(0, 0, 0)]
+        while heap:
+            e, r, c = heappop(heap)
+            if (r, c) == (rows - 1, cols - 1):
+                return e
+            if e > effort[r][c]:
+                continue
+            for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if 0 <= nr < rows and 0 <= nc < cols:
+                    step = max(e, abs(heights[nr][nc] - heights[r][c]))
+                    if step < effort[nr][nc]:
+                        effort[nr][nc] = step
+                        heappush(heap, (step, nr, nc))
+```
+
+Trace for the same grid; pairs are `(effort, r, c)`:
+
+| popped | pushed |
+|---|---|
+| (0, 0, 0) | (1, 1, 0), (9, 0, 1) |
+| (1, 1, 0) | (1, 1, 1) |
+| (1, 1, 1) | (7, 0, 1), (4, 1, 2) |
+| (4, 1, 2) | bottom-right: return 4 |
+
+The 10 at `(0, 1)` was first offered at effort 9, then at 7 through the 3, but the route through `(1, 2)` came off the heap first at 4.
+
+**Complexity:** O(m · n · log(m · n)) time: each cell is pushed at most once per improvement, at most four, and each heap operation is logarithmic. O(m · n) space for `effort` and the heap.

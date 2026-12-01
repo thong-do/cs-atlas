@@ -1,0 +1,110 @@
+---
+problem: network-delay-time
+hook: "Settle the nearest waiting node; its arrival time is final."
+entry: networkDelayTime
+harness: function
+cases:
+  - args: [[[2, 1, 1], [2, 3, 1], [3, 4, 1]], 4, 2]
+    expect: 2
+  - args: [[[3, 2, 2], [1, 2, 4], [1, 3, 1]], 3, 1]
+    expect: 3
+  - args: [[[1, 2, 1]], 2, 1]
+    expect: 1
+  - args: [[[1, 2, 1]], 2, 2]
+    expect: -1
+  - args: [[[1, 2, 0], [2, 3, 0]], 3, 1]
+    expect: 0
+  - args: [[[1, 2, 5], [1, 3, 1], [3, 4, 1], [4, 2, 1], [2, 5, 1]], 5, 1]
+    expect: 4
+# No large: LeetCode allows at most 100 nodes and 6,000 edges. The Brute force's worst case there (a chain listed
+# backwards, so each round advances one hop) is 99 rounds of 6,000 relaxations, under 0.1 s, so no input separates it.
+---
+
+## Intuition
+
+Picture the signal as a rumour spreading from node `k`. The node that hears it first is the one with the quickest link from the source, and nothing can reach it any sooner later on, because every other route starts from somewhere that heard the rumour later. So repeatedly pick the waiting node with the earliest known arrival, declare its time final, and pass the rumour along its links. When every node is settled, the latest arrival is the answer; if some node is never reached, it is -1.
+
+## Brute force
+
+Keep a best-known arrival time per node and keep improving them by checking every link, round after round, until nothing changes (Bellman-Ford).
+
+1. Set `dist[k] = 0` and every other `dist` to infinity.
+2. In each round, for every link `u → v` taking `w`, lower `dist[v]` to `dist[u] + w` if that is quicker.
+3. Stop after a round with no change, or after `n - 1` rounds, since a quickest route uses at most `n - 1` links.
+4. Return the largest `dist`, or -1 if one is still infinite.
+
+```python
+class Solution:
+    def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+        INF = float('inf')
+        dist = [INF] * (n + 1)           # dist[v]: earliest known arrival at node v
+        dist[k] = 0
+        for _ in range(n - 1):
+            changed = False
+            for u, v, w in times:
+                if dist[u] + w < dist[v]:
+                    dist[v] = dist[u] + w
+                    changed = True
+            if not changed:
+                break
+        slowest = max(dist[1:])
+        return slowest if slowest < INF else -1
+```
+
+Trace for `times = [[3, 2, 2], [1, 2, 4], [1, 3, 1]]`, `n = 3`, `k = 1`:
+
+| round | u → v | dist[u] + w | dist[v] afterwards |
+|---|---|---|---|
+| 1 | 3 → 2 | inf | inf |
+| 1 | 1 → 2 | 4 | 4 |
+| 1 | 1 → 3 | 1 | 1 |
+| 2 | 3 → 2 | 3 | 3 |
+| 2 | 1 → 2 | 4 | 3 |
+| 2 | 1 → 3 | 1 | 1 |
+
+`3 → 2` was useless in round 1 because node 3 had not been reached yet, so a second round was needed. The answer is `max(0, 3, 1) = 3`.
+
+**Complexity:** O(n · E) time for E links: up to n − 1 rounds, each checking every link. O(n) space for `dist`.
+
+**What's wasted:** every round re-checks every link, even links out of nodes whose time hasn't changed since the last round, like `1 → 2` and `1 → 3` in round 2. If nodes were handled in order of arrival, each node's links would only need checking once, when its time is already final.
+
+## Optimal
+
+Use a min-heap of `(arrival, node)` pairs, and settle the earliest node each time (Dijkstra).
+
+1. Build `graph`, the outgoing links of each node, and start the heap with `(0, k)`.
+2. Pop the earliest pair `(d, u)`; if `u` is already in `dist`, skip it.
+3. Otherwise settle it, `dist[u] = d`, and push `(d + w, v)` for each unsettled neighbour `v`.
+4. When the heap is empty, return the largest `dist` if all `n` nodes are settled, else -1.
+
+```python
+class Solution:
+    def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+        graph = defaultdict(list)
+        for u, v, w in times:
+            graph[u].append((v, w))
+        dist = {}                        # settled nodes and their final arrival times
+        heap = [(0, k)]
+        while heap:
+            d, u = heappop(heap)
+            if u in dist:
+                continue                 # settled already, by a quicker route
+            dist[u] = d
+            for v, w in graph[u]:
+                if v not in dist:
+                    heappush(heap, (d + w, v))
+        return max(dist.values()) if len(dist) == n else -1
+```
+
+Trace for the same input:
+
+| popped (d, u) | action | pushed |
+|---|---|---|
+| (0, 1) | settle 1 at 0 | (4, 2), (1, 3) |
+| (1, 3) | settle 3 at 1 | (3, 2) |
+| (3, 2) | settle 2 at 3 | – |
+| (4, 2) | 2 already settled: skip | – |
+
+Node 2 was first offered at time 4 by the direct link, but the route through node 3 came off the heap first, at 3. The answer is 3.
+
+**Complexity:** O(n + E log E) time: each node's links are scanned once, when it is settled, so at most E pairs are pushed and popped. O(n + E) space for `graph`, `dist` and the heap.

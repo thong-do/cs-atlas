@@ -1,0 +1,115 @@
+---
+problem: min-cost-to-connect-all-points
+hook: "Each outsider remembers its cheapest wire in; connect the cheapest outsider."
+entry: minCostConnectPoints
+harness: function
+cases:
+  - args: [[[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]]]
+    expect: 20
+  - args: [[[3, 12], [-2, 5], [-4, 1]]]
+    expect: 18
+  - args: [[[0, 0]]]
+    expect: 0
+  - args: [[[0, 0], [1, 1]]]
+    expect: 2
+  - args: [[[-1000000, -1000000], [1000000, 1000000]]]
+    expect: 4000000
+  - args: [[[0, 0], [4, 1], [1, 3], [5, 5]]]
+    expect: 14
+  - args: [[[0, 0], [1, 0], [2, 0], [0, 5]]]
+    expect: 7
+large:
+  args: "[[[(i * 7919) % 2000001 - 1000000, (i * 104729) % 2000001 - 1000000] for i in range(1000)]]"
+  expect: 64727094
+---
+
+## Intuition
+
+Imagine wiring up a set of houses, starting from one of them. At every moment some houses are on the network and the rest are outside. The cheapest wire that crosses from the inside to the outside is always safe to lay, since some wire must cross that gap and none is cheaper. So keep adding the cheapest crossing wire until every house is in. To find it quickly, let each outside house keep a note of its cheapest wire to the network so far, and update the notes whenever a new house joins.
+
+## Brute force
+
+Grow the network from point 0, and each round scan every inside-to-outside pair for the shortest link (Prim's idea, with no bookkeeping).
+
+1. Mark point 0 as `inside`.
+2. Each round, check every pair of an inside point `i` and an outside point `j`, and keep the shortest distance as `best`.
+3. Bring that point, `pick`, inside and add `best` to `total`.
+4. After `n - 1` rounds every point is in: return `total`.
+
+```python
+class Solution:
+    def minCostConnectPoints(self, points: List[List[int]]) -> int:
+        n = len(points)
+        inside = [False] * n             # inside[i]: point i is on the network
+        inside[0] = True
+        total = 0
+        for _ in range(n - 1):
+            best, pick = float('inf'), -1
+            for i in range(n):
+                if inside[i]:
+                    for j in range(n):
+                        if not inside[j]:
+                            d = abs(points[i][0] - points[j][0]) + abs(points[i][1] - points[j][1])
+                            if d < best:
+                                best, pick = d, j
+            inside[pick] = True
+            total += best
+        return total
+```
+
+Trace for `points = [[0, 0], [4, 1], [1, 3], [5, 5]]`:
+
+| round | pairs checked | pick | best | total |
+|---|---|---|---|---|
+| 1 | 3 | 2 | 4 | 4 |
+| 2 | 4 | 1 | 5 | 9 |
+| 3 | 3 | 3 | 5 | 14 |
+
+The answer is 14.
+
+**Complexity:** O(n³) time: n − 1 rounds, each checking up to n²/4 inside-outside pairs. O(n) space for `inside`.
+
+**What's wasted:** each round re-measures every pair, though the only new pairs are those touching the point that just joined. Distances from the older inside points to each outside point were already measured in earlier rounds, and only the shortest of them can matter.
+
+## Optimal
+
+Keep `link[j]`, the cheapest known wire from the network to each outside point `j`, and refresh it only from the point that just joined (Prim with an array).
+
+1. Set `link[0] = 0` and every other `link` to infinity.
+2. Each round, `pick` the outside point with the smallest `link`, bring it inside, and add `link[pick]` to `total`.
+3. For every outside point `j`, lower `link[j]` to its distance from `pick` if that is shorter.
+4. After `n` rounds, return `total`.
+
+```python
+class Solution:
+    def minCostConnectPoints(self, points: List[List[int]]) -> int:
+        n = len(points)
+        link = [float('inf')] * n        # link[j]: cheapest known wire from the network to point j
+        link[0] = 0
+        inside = [False] * n
+        total = 0
+        for _ in range(n):
+            pick = min((j for j in range(n) if not inside[j]), key=lambda j: link[j])
+            inside[pick] = True
+            total += link[pick]
+            px, py = points[pick]
+            for j in range(n):
+                if not inside[j]:
+                    d = abs(px - points[j][0]) + abs(py - points[j][1])
+                    if d < link[j]:
+                        link[j] = d
+        return total
+```
+
+Trace for the same points:
+
+| pick | link[pick] | total | link afterwards |
+|---|---|---|---|
+| 0 | 0 | 0 | `[0, 5, 4, 10]` |
+| 2 | 4 | 4 | `[0, 5, 4, 6]` |
+| 1 | 5 | 9 | `[0, 5, 4, 5]` |
+| 3 | 5 | 14 | `[0, 5, 4, 5]` |
+
+When point 1 joins, point 3's note drops from 6 to 5, the distance from `(4, 1)` to `(5, 5)`. The answer is 14.
+
+**Complexity:** O(n²) time: n rounds, each one scan to pick and one scan to refresh. O(n) space for `link` and `inside`. With every pair of points a possible wire, sorting all n²/2 wires for Kruskal would cost O(n² log n) instead.

@@ -1,0 +1,111 @@
+---
+problem: find-median-from-data-stream
+hook: "Two piles meet in the middle: their tops are the median."
+entry: MedianFinder
+harness: class
+compare: float
+cases:
+  - ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian]
+    args: [[], [5], [2], [], [8], []]
+    expect: [null, null, null, 3.5, null, 5.0]
+  - ops: [MedianFinder, addNum, findMedian]
+    args: [[], [0], []]
+    expect: [null, null, 0.0]
+  - ops: [MedianFinder, addNum, findMedian, addNum, findMedian, addNum, findMedian]
+    args: [[], [-1], [], [-2], [], [-3], []]
+    expect: [null, null, -1.0, null, -1.5, null, -2.0]
+  - ops: [MedianFinder, addNum, addNum, addNum, findMedian]
+    args: [[], [4], [4], [4], []]
+    expect: [null, null, null, null, 4.0]
+  - ops: [MedianFinder, addNum, addNum, addNum, addNum, findMedian, addNum, findMedian, addNum, findMedian]
+    args: [[], [6], [10], [2], [6], [], [5], [], [0], []]
+    expect: [null, null, null, null, null, 6.0, null, 6.0, null, 5.5]
+  - ops: [MedianFinder, addNum, findMedian, addNum, findMedian, addNum, findMedian, addNum, findMedian]
+    args: [[], [9], [], [8], [], [7], [], [6], []]
+    expect: [null, null, 9.0, null, 8.5, null, 8.0, null, 7.5]
+  - ops: [MedianFinder, addNum, findMedian, addNum, findMedian, addNum, findMedian, addNum, findMedian]
+    args: [[], [1], [], [2], [], [3], [], [4], []]
+    expect: [null, null, 1.0, null, 1.5, null, 2.0, null, 2.5]
+---
+
+## Intuition
+
+Imagine sorting a queue of people by height into two piles: the shorter half on the left, the taller half on the right. You only ever need to see the tallest person in the left pile and the shortest in the right pile, because those two stand at the middle. When someone new arrives, they go through the left pile and its tallest member moves across, so every left person stays shorter than every right person; if the right pile then has more people, its shortest moves back. The median is the left pile's tallest when the left pile has one more, or the average of the two people at the middle.
+
+## Brute force
+
+Keep every number in one sorted list, inserting each in its place, and read the middle.
+
+1. `addNum` inserts `num` into `nums` at its sorted position.
+2. `findMedian` returns the middle value of `nums` when its length is odd.
+3. When the length is even, it returns the average of the two middle values.
+
+```python
+class MedianFinder:
+    def __init__(self):
+        self.nums = []
+
+    def addNum(self, num: int) -> None:
+        insort(self.nums, num)        # binary search for the spot, then shift the rest right
+
+    def findMedian(self) -> float:
+        n = len(self.nums)
+        mid = n // 2
+        if n % 2:
+            return float(self.nums[mid])
+        return (self.nums[mid - 1] + self.nums[mid]) / 2
+```
+
+Trace for add 5, add 2, findMedian, add 8, findMedian:
+
+| op | nums afterwards | returns |
+|---|---|---|
+| add 5 | `[5]` | |
+| add 2 | `[2, 5]` | |
+| findMedian | `[2, 5]` | 3.5 |
+| add 8 | `[2, 5, 8]` | |
+| findMedian | `[2, 5, 8]` | 5.0 |
+
+**Complexity:** `addNum` is O(n) time for n numbers so far: the binary search is O(log n), but inserting shifts up to n values. `findMedian` is O(1). O(n) space.
+
+**What's wasted:** each insert keeps all n numbers in exact order, shifting values far from the middle, though the median only depends on the largest of the lower half and the smallest of the upper half. Two heaps keep exactly those two values on top.
+
+## Optimal
+
+Split the numbers into a max-heap `low` for the smaller half and a min-heap `high` for the larger half, kept equal in size or with `low` one bigger.
+
+1. `addNum` pushes `num` onto `low`, then moves the largest of `low` over to `high`.
+2. If `high` now holds more than `low`, move the smallest of `high` back to `low`.
+3. `findMedian` returns the top of `low` when it is bigger, else the average of both tops.
+
+```python
+class MedianFinder:
+    def __init__(self):
+        self.low = []                 # max-heap of the smaller half, stored negated
+        self.high = []                # min-heap of the larger half
+
+    def addNum(self, num: int) -> None:
+        heappush(self.low, -num)
+        heappush(self.high, -heappop(self.low))   # the largest of low crosses over
+        if len(self.high) > len(self.low):
+            heappush(self.low, -heappop(self.high))
+
+    def findMedian(self) -> float:
+        if len(self.low) > len(self.high):
+            return float(-self.low[0])
+        return (-self.low[0] + self.high[0]) / 2
+```
+
+Trace for add 5, add 2, findMedian, add 8, findMedian, showing the values each heap holds:
+
+| op | low | high | returns |
+|---|---|---|---|
+| add 5 | 5 | | |
+| add 2 | 2 | 5 | |
+| findMedian | 2 | 5 | (2 + 5) / 2 = 3.5 |
+| add 8 | 2, 5 | 8 | |
+| findMedian | 2, 5 | 8 | top of low, 5.0 |
+
+Adding 8 puts it in `low` and moves it straight across to `high`; `high` is then bigger, so its smallest, 5, moves back to `low`.
+
+**Complexity:** `addNum` is O(log n) time: at most three pushes and two pops on heaps of about n / 2 numbers each. `findMedian` is O(1). O(n) space for the two heaps.

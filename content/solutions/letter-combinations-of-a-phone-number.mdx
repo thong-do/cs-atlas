@@ -1,0 +1,103 @@
+---
+problem: letter-combinations-of-a-phone-number
+hook: "Pick this key's letter, finish the rest, then try its next."
+entry: letterCombinations
+harness: function
+compare: unordered
+# No large: LeetCode allows at most 4 digits, at most 4⁴ = 256 answers, and both approaches are O(n · 4ⁿ),
+# the size of the answer itself, so no legal input separates them.
+cases:
+  - args: ["23"]
+    expect: ["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]
+  - args: ["234"]
+    expect: ["adg", "adh", "adi", "aeg", "aeh", "aei", "afg", "afh", "afi", "bdg", "bdh", "bdi", "beg", "beh", "bei", "bfg", "bfh", "bfi", "cdg", "cdh", "cdi", "ceg", "ceh", "cei", "cfg", "cfh", "cfi"]
+  - args: ["7"]
+    expect: ["p", "q", "r", "s"]
+  - args: ["79"]
+    expect: ["pw", "px", "py", "pz", "qw", "qx", "qy", "qz", "rw", "rx", "ry", "rz", "sw", "sx", "sy", "sz"]
+  - args: ["92"]
+    expect: ["wa", "wb", "wc", "xa", "xb", "xc", "ya", "yb", "yc", "za", "zb", "zc"]
+---
+
+## Intuition
+
+Think of a combination lock whose wheels have letters instead of numbers, one wheel per digit, each with only that key's letters on it. To list every setting, fix the first wheel on its first letter and go through every setting of the remaining wheels; then turn the first wheel to its next letter and do it again. Each wheel works the same way for the wheels after it. You only ever hold one setting in your hands, changing one letter at a time.
+
+## Brute force
+
+Build all the combinations level by level: start from one empty string and, for each digit, extend every string so far by each of that digit's letters.
+
+1. Start `combos` with one empty string.
+2. For each digit `d`, replace `combos` by every string in it extended by each letter of `d`.
+3. Return `combos`, or an empty list when there are no digits.
+
+```python
+KEYS = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+        "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+
+
+class Solution:
+    def letterCombinations(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+        combos = [""]
+        for d in digits:
+            combos = [c + ch for c in combos for ch in KEYS[d]]
+        return combos
+```
+
+Trace for `digits = "23"`:
+
+| d | combos afterwards |
+|---|---|
+| `2` | `a, b, c` |
+| `3` | `ad, ae, af, bd, be, bf, cd, ce, cf` |
+
+**Complexity:** O(n · 4ⁿ) time for n digits: the last level builds up to 4ⁿ strings of n letters, and the earlier levels together build fewer. O(n · 4ⁿ⁻¹) extra space for the previous level's strings, besides the output.
+
+**What's wasted:** every level keeps a whole list of partial strings alive and copies each one into new, longer strings. That costs no more than a constant factor in time, since the answers themselves fill O(n · 4ⁿ), but the partial strings take memory of their own. Backtracking holds just one partial string, changing one letter at a time.
+
+## Optimal
+
+Choose one letter per digit into a shared `path` with backtracking, recording `path` when every digit has a letter.
+
+1. `build(i)` records `path` as a string once `i` reaches the number of digits.
+2. Otherwise, for each letter `ch` of `digits[i]`, append it to `path`.
+3. Call `build(i + 1)` for the next digit, then pop `ch`.
+
+```python
+KEYS = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+        "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+
+
+class Solution:
+    def letterCombinations(self, digits: str) -> List[str]:
+        if not digits:
+            return []
+        result, path = [], []
+
+        def build(i: int) -> None:
+            if i == len(digits):
+                result.append("".join(path))
+                return
+            for ch in KEYS[digits[i]]:
+                path.append(ch)
+                build(i + 1)
+                path.pop()
+
+        build(0)
+        return result
+```
+
+Trace for `digits = "23"`, one row per call that tries letters:
+
+| i | path on entry | records |
+|---|---|---|
+| 0 | (empty) | none: tries a, b, c |
+| 1 | `a` | `ad`, `ae`, `af` |
+| 1 | `b` | `bd`, `be`, `bf` |
+| 1 | `c` | `cd`, `ce`, `cf` |
+
+`path` never holds more than two letters: after recording `af`, the f and then the a are popped, and the b goes in.
+
+**Complexity:** O(n · 4ⁿ) time: up to 4ⁿ answers, each joined from n letters, plus fewer than 4ⁿ · 4 / 3 calls. O(n) extra space for `path` and the recursion, besides the output.

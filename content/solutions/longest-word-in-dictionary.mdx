@@ -1,0 +1,117 @@
+---
+problem: longest-word-in-dictionary
+hook: "Climb only on rungs that are words; the deepest climb wins."
+entry: longestWord
+harness: function
+# No large: LeetCode allows at most 1,000 words of at most 30 letters. The worst case for the Brute force,
+# 1,000 words whose every prefix is also a word, slices under 30,000 prefixes and runs in about a millisecond,
+# so no legal input separates it from the trie.
+cases:
+  - args: [["c", "ca", "do", "cat", "car"]]
+    expect: "car"
+  - args: [["m", "mo", "moon", "mood"]]
+    expect: "mo"
+  - args: [["xyz"]]
+    expect: ""
+  - args: [["q"]]
+    expect: "q"
+  - args: [["b", "ba", "bat", "a", "ap", "apt"]]
+    expect: "apt"
+  - args: [["k", "ki", "kit", "kite", "kites", "z", "zebra"]]
+    expect: "kites"
+  - args: [["e", "e", "ex", "it"]]
+    expect: "ex"
+  - args: [["ab", "abc", "b", "bc"]]
+    expect: "bc"
+---
+
+## Intuition
+
+Picture each word as a ladder you climb one letter at a time, where every rung must itself be a word in the list. "cat" is a good ladder only if "c" and "ca" are words too. Lay all the words out as one shared tree of letters, so words with the same start share the same lower rungs. Then climb from the bottom, stepping only onto rungs where a word ends, and remember the highest point you reach. When two climbs reach the same height, the one that comes first in the alphabet wins.
+
+## Brute force
+
+Put every word in a set, and for each word check that all of its shorter prefixes are in the set too.
+
+1. Put all the words in a set, `have`.
+2. For each word `w`, check every prefix `w[:i]` against `have`.
+3. If all are there, keep `w` in `best` when it is longer, or as long and alphabetically smaller.
+
+```python
+class Solution:
+    def longestWord(self, words: List[str]) -> str:
+        have = set(words)
+        best = ""
+        for w in words:
+            if all(w[:i] in have for i in range(1, len(w))):
+                if len(w) > len(best) or (len(w) == len(best) and w < best):
+                    best = w
+        return best
+```
+
+Trace for `words = ["c", "ca", "do", "cat", "car"]`:
+
+| w | prefixes checked | all in have? | best |
+|---|---|---|---|
+| `c` | none | yes | `c` |
+| `ca` | `c` | yes | `ca` |
+| `do` | `d` | no | `ca` |
+| `cat` | `c`, `ca` | yes | `cat` |
+| `car` | `c`, `ca` | yes | `car` |
+
+`car` is as long as `cat` and comes first in the alphabet, so it replaces it.
+
+**Complexity:** O(S + Σ L²) time, where S is the total number of letters and L is each word's length: a word of L letters slices and hashes prefixes of 1, 2, …, L − 1 letters. O(S) extra space for `have`.
+
+**What's wasted:** every prefix is cut out and hashed again from its first letter. `cat` and `car` both rebuild and look up `c` and `ca`, and `ca` itself was already checked as a word of its own. Words that share a start should share the work for it.
+
+## Optimal
+
+Store the words in a trie, then walk down from the root stepping only onto nodes where a word ends, keeping the best word met.
+
+1. Insert every word into a trie, storing the word on the node where it ends.
+2. Walk the trie with a `stack`, starting at `root`.
+3. From each `node`, step only onto children whose `word` is set; push them on `stack`.
+4. For each word `w` stepped onto, keep it in `best` when it is longer, or as long and smaller.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.word = None              # the word that ends at this node, if any
+
+
+class Solution:
+    def longestWord(self, words: List[str]) -> str:
+        root = TrieNode()
+        for w in words:
+            node = root
+            for ch in w:
+                node = node.children.setdefault(ch, TrieNode())
+            node.word = w
+        best = ""
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            for child in node.children.values():
+                if child.word is not None:    # only rungs that are words themselves
+                    w = child.word
+                    if len(w) > len(best) or (len(w) == len(best) and w < best):
+                        best = w
+                    stack.append(child)
+        return best
+```
+
+Trace for `words = ["c", "ca", "do", "cat", "car"]`. Each row is one child of the popped `node`:
+
+| node | child's w | best | stack afterwards |
+|---|---|---|---|
+| root | `c` | `c` | `[c]` |
+| root | none (`d`) | `c` | `[c]` |
+| `c` | `ca` | `ca` | `[ca]` |
+| `ca` | `cat` | `cat` | `[cat]` |
+| `ca` | `car` | `car` | `[cat, car]` |
+
+The `d` node has no word, because "d" is not in the list, so the walk never steps onto it and never reaches `do`. `car` and `cat` have no children, so popping them adds nothing, and the answer is `car`.
+
+**Complexity:** O(S) time on average, where S is the total number of letters: building the trie takes one dictionary step per letter, the walk visits each word's node at most once, and comparing a word with `best` costs at most its own length. O(S) extra space for the trie nodes and the `stack`.

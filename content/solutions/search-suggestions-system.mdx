@@ -1,0 +1,102 @@
+---
+problem: search-suggestions-system
+hook: "Insert alphabetically; each letter's node keeps the first three passers-by."
+entry: suggestedProducts
+harness: function
+# No large: LeetCode allows at most 1,000 products with 20,000 letters in all and a search word of at most 1,000
+# letters. The Brute force's worst case, 1,000 products of 20 letters that all share the search word's first
+# 10 letters, runs in about 0.05 s, so no legal input separates it from the trie.
+cases:
+  - args: [["mop", "mud", "moat", "map"], "mox"]
+    expect: [["map", "moat", "mop"], ["moat", "mop"], []]
+  - args: [["havana"], "hav"]
+    expect: [["havana"], ["havana"], ["havana"]]
+  - args: [["abc"], "x"]
+    expect: [[]]
+  - args: [["mz", "ma", "mb", "mc"], "m"]
+    expect: [["ma", "mb", "mc"]]
+  - args: [["ab", "b"], "xb"]
+    expect: [[], []]
+  - args: [["abe", "abd", "abc", "ab"], "abc"]
+    expect: [["ab", "abc", "abd"], ["ab", "abc", "abd"], ["abc"]]
+  - args: [["car", "cart", "cat", "card", "care"], "cars"]
+    expect: [["car", "card", "care"], ["car", "card", "care"], ["car", "card", "care"], []]
+---
+
+## Intuition
+
+Think of a shop's search box. Each letter you type narrows the same list, and you only ever show the first three names in alphabetical order. So prepare in advance: put the product names in alphabetical order, and file them one by one along a letter tree. Every letter-stop a name passes through keeps that name if it has fewer than three yet; because names arrive alphabetically, the three it keeps are the smallest. Typing is then just stepping down the tree and reading the three names at each stop.
+
+## Brute force
+
+For each prefix of the search word, collect the products that start with it, sort them, and keep the first three.
+
+1. For each length `i`, take `prefix`, the first `i` letters of `searchWord`.
+2. Collect every product that starts with `prefix` and sort them into `matches`.
+3. Add the first three of `matches` to `result`.
+
+```python
+class Solution:
+    def suggestedProducts(self, products: List[str], searchWord: str) -> List[List[str]]:
+        result = []
+        for i in range(1, len(searchWord) + 1):
+            prefix = searchWord[:i]
+            matches = sorted(p for p in products if p.startswith(prefix))
+            result.append(matches[:3])
+        return result
+```
+
+Trace for `products = ["mop", "mud", "moat", "map"]`, `searchWord = "mox"`:
+
+| prefix | matches | added to result |
+|---|---|---|
+| `m` | `map, moat, mop, mud` | `[map, moat, mop]` |
+| `mo` | `moat, mop` | `[moat, mop]` |
+| `mox` | none | `[]` |
+
+**Complexity:** O(m · n · (m + L log n)) time in the worst case, for a search word of m letters and n products of up to L letters: each of the m prefixes is tested against all n products and the matches, up to n of them, are sorted. O(n) extra space for `matches`, not counting the output.
+
+**What's wasted:** each new prefix scans all the products again and sorts its matches again, even though the products matching `mo` are a subset of those matching `m`. Every prefix is a step deeper along the same path, so the answers can be prepared once along that path.
+
+## Optimal
+
+Insert the products into a trie in alphabetical order, letting each node keep the first three products that pass through it; then walk the search word.
+
+1. Sort `products`, then insert each product `p` into the trie.
+2. At every node `p` passes through, add `p` to `suggestions` if it has fewer than three.
+3. Walk `searchWord` from `root`; after each letter, add that node's `suggestions` to `result`.
+4. Once a letter has no child, every later prefix gets `[]`.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.suggestions = []         # the three smallest products below this node
+
+
+class Solution:
+    def suggestedProducts(self, products: List[str], searchWord: str) -> List[List[str]]:
+        root = TrieNode()
+        for p in sorted(products):    # alphabetical, so the first three to arrive are the smallest
+            node = root
+            for ch in p:
+                node = node.children.setdefault(ch, TrieNode())
+                if len(node.suggestions) < 3:
+                    node.suggestions.append(p)
+        result = []
+        node = root
+        for ch in searchWord:
+            node = node.children.get(ch) if node else None   # stays None once the path ends
+            result.append(node.suggestions if node else [])
+        return result
+```
+
+Trace for `products = ["mop", "mud", "moat", "map"]`, `searchWord = "mox"`. Sorted, they are inserted as `map`, `moat`, `mop`, `mud`, which leaves node `m` holding `[map, moat, mop]` (it was full when `mud` came) and node `mo` holding `[moat, mop]`. The walk:
+
+| ch | node | added to result |
+|---|---|---|
+| m | found | `[map, moat, mop]` |
+| o | found | `[moat, mop]` |
+| x | `None` | `[]` |
+
+**Complexity:** O(n log n · L + S + m) time on average, where S is the total number of product letters: the sort compares strings of up to L letters, inserting takes one step per letter, and the walk one step per letter of `searchWord`. O(S) extra space for the trie, whose nodes hold at most three names each.

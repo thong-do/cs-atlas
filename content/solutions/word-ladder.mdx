@@ -1,0 +1,123 @@
+---
+problem: word-ladder
+hook: "Change one letter per ring; the first ring holding the target wins."
+entry: ladderLength
+harness: function
+cases:
+  - args: ["cold", "warm", ["cord", "card", "ward", "warm", "worm", "word"]]
+    expect: 5
+  - args: ["same", "done", ["sane", "sand"]]
+    expect: 0
+  - args: ["a", "c", ["a", "b", "c"]]
+    expect: 2
+  - args: ["lost", "cost", ["most", "cost"]]
+    expect: 2
+  - args: ["abc", "xyz", ["xbc", "xyz"]]
+    expect: 0
+  - args: ["hot", "dog", ["hot", "dog"]]
+    expect: 0
+  - args: ["ab", "cd", ["ad", "cb", "cd"]]
+    expect: 3
+# 4,999 ten-letter words over a, b and c, all joined up, plus an unreachable endWord: both approaches explore
+# every word. The Brute force compares each word with the whole list (about 4 s); the Optimal tries 260 changes.
+large:
+  args: "['aaaaaaaaaa', 'zzzzzzzzzz', [''.join(p) for p in product('abc', repeat=10)][:4999] + ['zzzzzzzzzz']]"
+  expect: 0
+---
+
+## Intuition
+
+Think of the words as stepping stones, with two stones linked when the words differ in one letter. Start on the first word and spread outward in rings: ring 1 is every word one change away, ring 2 every new word one change from ring 1, and so on. The first ring that contains the target gives the shortest ladder, because a shorter one would have reached it in an earlier ring. To find a word's neighbours, you don't need to compare it with every word in the list: try changing each of its letters to every other letter and see which results are in the list.
+
+## Brute force
+
+Breadth-first search from `beginWord`, where each word's neighbours are found by comparing it with every word in `wordList`.
+
+1. If `endWord` isn't in `wordList`, return 0.
+2. Start `queue` with `beginWord` at `steps` 1, and keep the words not yet reached in `unvisited`.
+3. Take a word; return its `steps` if it is `endWord`.
+4. Otherwise compare it with every word in `wordList`, queueing each unvisited one that is one letter apart at `steps + 1`.
+
+```python
+class Solution:
+    def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        def one_apart(a, b):
+            return sum(x != y for x, y in zip(a, b)) == 1
+
+        unvisited = set(wordList)
+        if endWord not in unvisited:
+            return 0
+        queue = deque([(beginWord, 1)])             # steps counts the words in the ladder so far
+        unvisited.discard(beginWord)
+        while queue:
+            word, steps = queue.popleft()
+            if word == endWord:
+                return steps
+            for w in wordList:                      # compare with every word in the list
+                if w in unvisited and one_apart(word, w):
+                    unvisited.remove(w)
+                    queue.append((w, steps + 1))
+        return 0
+```
+
+Trace for `beginWord = "cold"`, `endWord = "warm"`, `wordList = ["cord", "card", "ward", "warm", "worm", "word"]`:
+
+| word taken | steps | queued |
+|---|---|---|
+| cold | 1 | cord |
+| cord | 2 | card, word |
+| card | 3 | ward |
+| word | 3 | worm |
+| ward | 4 | warm |
+| worm | 4 | none |
+| warm | 5 | it's `endWord`: return 5 |
+
+**Complexity:** O(N² · L) time for N words of length L: each word taken compares itself with all N words, letter by letter. O(N · L) extra space for `unvisited` and `queue`.
+
+**What's wasted:** every word taken is compared with the entire list, though a word of length L has at most 25 · L possible one-letter neighbours. When the list is much longer than that, generating those candidates and looking each up in a set is far cheaper than scanning the list.
+
+## Optimal
+
+The same breadth-first search, but find each word's neighbours by changing one letter at a time to every letter from a to z and checking the set of unvisited words.
+
+1. If `endWord` isn't in `wordList`, return 0.
+2. Start `queue` with `beginWord` at `steps` 1, and keep the words not yet reached in `unvisited`.
+3. Take a word; return its `steps` if it is `endWord`.
+4. Otherwise, for each position `i` and letter `ch`, build `cand`; queue it at `steps + 1` if it is in `unvisited`.
+
+```python
+class Solution:
+    def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+        unvisited = set(wordList)
+        if endWord not in unvisited:
+            return 0
+        queue = deque([(beginWord, 1)])
+        unvisited.discard(beginWord)
+        while queue:
+            word, steps = queue.popleft()
+            if word == endWord:
+                return steps
+            for i in range(len(word)):
+                for ch in "abcdefghijklmnopqrstuvwxyz":
+                    cand = word[:i] + ch + word[i + 1:]
+                    if cand in unvisited:           # a real word, not reached yet
+                        unvisited.remove(cand)      # mark it when queued, so it's queued once
+                        queue.append((cand, steps + 1))
+        return 0
+```
+
+Trace for the same input:
+
+| word taken | steps | queued |
+|---|---|---|
+| cold | 1 | cord |
+| cord | 2 | word, card |
+| word | 3 | ward, worm |
+| card | 3 | none: ward is already queued |
+| ward | 4 | warm |
+| worm | 4 | none |
+| warm | 5 | it's `endWord`: return 5 |
+
+The ladder is cold, cord, word, ward, warm. The order inside a ring differs from the Brute force's, since candidates come out position by position, but every ring holds the same words.
+
+**Complexity:** O(N · L² · 26) time: each word taken builds 26 · L candidates, and building and hashing each costs O(L). O(N · L) extra space for `unvisited` and `queue`.

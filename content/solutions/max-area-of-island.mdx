@@ -1,0 +1,120 @@
+---
+problem: max-area-of-island
+hook: "Pace out each island once, flagging every square you step on."
+entry: maxAreaOfIsland
+harness: function
+cases:
+  - args: [[[1, 1, 0], [0, 1, 0], [0, 0, 1]]]
+    expect: 3
+  - args: [[[0, 0], [0, 0]]]
+    expect: 0
+  - args: [[[1]]]
+    expect: 1
+  - args: [[[1, 0, 1, 1], [1, 0, 0, 1], [0, 0, 1, 1]]]
+    expect: 5
+  - args: [[[1, 1, 1], [1, 0, 1], [1, 1, 1]]]
+    expect: 8
+  - args: [[[0, 1], [1, 0]]]
+    expect: 1
+  - args: [[[1, 1, 0, 1, 1, 1]]]
+    expect: 3
+# An all-land 50 × 50 grid, LeetCode's largest, is one island that the Brute force explores 2,500 times
+# (about 2.8 s here, so the margin over the 2 s limit is thin); the Optimal explores it once.
+large:
+  args: "[[[1] * 50 for _ in range(50)]]"
+  expect: 2500
+---
+
+## Intuition
+
+Picture surveying islands on a squared map by walking them. When you step onto an island nobody has measured, walk to every square of land joined to it, up, down, left or right, counting squares and planting a flag on each one. A flagged square is never walked again, so every island is paced out exactly once. The biggest count you get is the answer.
+
+## Brute force
+
+From every land cell, explore its whole island from scratch and measure it; keep the largest `area`.
+
+1. For each land cell `(r, c)`, collect every cell of its island in `seen` by spreading through land.
+2. The island's area is the size of `seen`.
+3. Keep the largest area in `best`.
+
+```python
+class Solution:
+    def maxAreaOfIsland(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def area(r, c):                             # explore the whole island from (r, c)
+            seen = {(r, c)}
+            queue = deque([(r, c)])
+            while queue:
+                cr, cc = queue.popleft()
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nr, nc = cr + dr, cc + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1 and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        queue.append((nr, nc))
+            return len(seen)
+
+        best = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == 1:
+                    best = max(best, area(r, c))
+        return best
+```
+
+Trace for `grid = [[1, 1, 0], [0, 1, 0], [0, 0, 1]]`, cells written as (row, column):
+
+| land cell | area(r, c) | best |
+|---|---|---|
+| (0, 0) | 3 | 3 |
+| (0, 1) | 3 | 3 |
+| (1, 1) | 3 | 3 |
+| (2, 2) | 1 | 3 |
+
+**Complexity:** O((m · n)²) time for an m × n grid in the worst case: an island of k cells is explored k times, and an all-land grid is one island of m · n cells. O(m · n) extra space for `seen` and the queue.
+
+**What's wasted:** the three-cell island is measured three times, once from each of its cells, and gets 3 every time. Flagging cells as they are counted means each island is measured once, from the first of its cells the scan reaches.
+
+## Optimal
+
+Scan the grid; at each unflagged land cell, measure its island with a depth-first search on a stack, turning each cell to water as it is pushed so it is counted once.
+
+1. Scan the cells `(r, c)`; skip water.
+2. At land, turn it to water, push it on `stack` and set `size` to 0.
+3. Pop a cell, add one to `size`, and push each land neighbour, turning it to water.
+4. When `stack` is empty, raise `best` to `size` if larger.
+
+```python
+class Solution:
+    def maxAreaOfIsland(self, grid: List[List[int]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        best = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != 1:
+                    continue
+                grid[r][c] = 0                      # flag: counted, never again
+                size = 0
+                stack = [(r, c)]
+                while stack:
+                    cr, cc = stack.pop()
+                    size += 1
+                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                            grid[nr][nc] = 0
+                            stack.append((nr, nc))
+                best = max(best, size)
+        return best
+```
+
+Trace for the same grid:
+
+| scan reaches | size | best |
+|---|---|---|
+| (0, 0) | 3 | 3 |
+| (2, 2) | 1 | 3 |
+
+(0, 1) and (1, 1) were turned to water while measuring the first island, so the scan passes them.
+
+**Complexity:** O(m · n) time: each cell is pushed at most once and checks four neighbours. O(m · n) extra space for `stack` in the worst case. The code changes `grid`; copy it first if the caller still needs it.

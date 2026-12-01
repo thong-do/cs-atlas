@@ -1,0 +1,127 @@
+---
+problem: course-schedule
+hook: "Meeting your own burning torch again means the prerequisites loop."
+entry: canFinish
+harness: function
+cases:
+  - args: [2, [[1, 0]]]
+    expect: true
+  - args: [2, [[1, 0], [0, 1]]]
+    expect: false
+  - args: [1, []]
+    expect: true
+  - args: [3, [[0, 1], [0, 2], [1, 2]]]
+    expect: true
+  - args: [3, [[0, 1], [1, 2], [2, 1]]]
+    expect: false
+  - args: [4, [[1, 0], [2, 1], [3, 2], [1, 3]]]
+    expect: false
+  - args: [5, [[1, 0], [2, 1], [4, 3]]]
+    expect: true
+  - args: [4, [[0, 1], [2, 3], [3, 2]]]
+    expect: false
+# A chain of 30 diamonds (course 3i needs 3i + 1 and 3i + 2, which both need 3i + 3): 91 courses and 120
+# pairs, but 2³⁰ prerequisite paths from course 0, and the Brute force walks every one of them.
+large:
+  args: "[91, [p for i in range(30) for p in ([3 * i, 3 * i + 1], [3 * i, 3 * i + 2], [3 * i + 1, 3 * i + 3], [3 * i + 2, 3 * i + 3])]]"
+  expect: true
+---
+
+## Intuition
+
+Think of exploring caves, where each course is a cave and its prerequisites are passages leading deeper. You carry a torch and leave it burning in every cave on your current route, taking it back as you retreat. If a passage ever leads you into a cave where your own torch is still burning, you have walked in a circle, and those courses wait on each other for ever. A cave you've fully explored and left without finding a circle can be chalked "safe", so you never need to explore it again.
+
+## Brute force
+
+From every course, follow prerequisites depth-first, remembering the courses on the current route; a course that comes up again on its own route means a loop.
+
+1. List each course's prerequisites in `needs`.
+2. `loops(c, path)` is `True` if `c` is already in `path`, the courses on the current route.
+3. Otherwise add `c` to `path`, try every prerequisite of `c`, then remove `c` again.
+4. All courses can be taken if no course leads to a loop.
+
+```python
+class Solution:
+    def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+        needs = [[] for _ in range(numCourses)]
+        for course, pre in prerequisites:
+            needs[course].append(pre)
+
+        def loops(c, path):
+            if c in path:
+                return True                         # came back to a course on this route
+            path.add(c)
+            found = any(loops(p, path) for p in needs[c])
+            path.remove(c)
+            return found
+
+        return not any(loops(c, set()) for c in range(numCourses))
+```
+
+Trace for `numCourses = 3`, `prerequisites = [[0, 1], [0, 2], [1, 2]]` (course 0 needs 1 and 2, and course 1 needs 2), one row per call:
+
+| c | path on entry | result |
+|---|---|---|
+| 0 | `{}` | explores 1 and 2 |
+| 1 | `{0}` | explores 2 |
+| 2 | `{0, 1}` | no prerequisites: `False` |
+| 2 | `{0}` | `False` again |
+| 1 | `{}` | explores 2 |
+| 2 | `{1}` | `False` again |
+| 2 | `{}` | `False` again |
+
+Course 2 is explored four times, and the answer is `True`.
+
+**Complexity:** exponential time in the worst case: a course is explored again along every route that reaches it, and each diamond in a chain like the `large` case doubles the number of routes. O(V) extra space for `path` and the recursion stack, plus O(V + E) for `needs`.
+
+**What's wasted:** course 2 is found loop-free on its first visit, yet it is explored three more times. Once a course has been fully explored without meeting a loop, it never will, so marking it "done" lets every later visit return at once.
+
+## Optimal
+
+Do the same depth-first search, but give each course a state, unvisited, on the current route, or done, so each course is explored only once.
+
+1. List each course's prerequisites in `needs`, and set every `state` to 0, unvisited.
+2. Reaching a course in state 1, on the current route, means a loop; state 2, done, means none.
+3. Otherwise set it to 1, explore its prerequisites, and set it to 2 if none loops.
+4. All courses can be taken if no course leads to a loop.
+
+```python
+class Solution:
+    def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+        needs = [[] for _ in range(numCourses)]
+        for course, pre in prerequisites:
+            needs[course].append(pre)
+        state = [0] * numCourses                    # 0 unvisited, 1 on the current route, 2 done
+
+        def loops(c):
+            if state[c] == 1:
+                return True                         # the torch is still burning here
+            if state[c] == 2:
+                return False                        # already chalked safe
+            state[c] = 1
+            for p in needs[c]:                      # a plain loop: one stack frame per course
+                if loops(p):
+                    return True
+            state[c] = 2
+            return False
+
+        for c in range(numCourses):
+            if loops(c):
+                return False
+        return True
+```
+
+Trace for the same input, one row per call:
+
+| c | state[c] on entry | result |
+|---|---|---|
+| 0 | 0 | explores 1 and 2 |
+| 1 | 0 | explores 2 |
+| 2 | 0 | no prerequisites: done |
+| 2 | 2 | done: `False` at once |
+| 1 | 2 | done: `False` at once |
+| 2 | 2 | done: `False` at once |
+
+**Complexity:** O(V + E) time for V courses and E pairs: each course is explored once, and each pair is followed once from its course. O(V + E) extra space for `needs`, plus O(V) for `state` and the recursion stack.
+
+On a chain of prerequisites the recursion goes one call per course, up to 2,000 deep, which LeetCode allows but plain CPython's default limit of 1,000 doesn't; elsewhere, use an explicit stack or the queue from Course Schedule II.

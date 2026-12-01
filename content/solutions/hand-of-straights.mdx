@@ -1,0 +1,98 @@
+---
+problem: hand-of-straights
+hook: "The lowest card left has no choice: it must start a run."
+entry: isNStraightHand
+harness: function
+cases:
+  - args: [[3, 2, 2, 4, 3, 4], 3]
+    expect: true
+  - args: [[1, 2, 3, 4, 5], 4]
+    expect: false
+  - args: [[7], 1]
+    expect: true
+  - args: [[3, 1, 2, 5, 4, 6], 3]
+    expect: true
+  - args: [[1, 2, 4, 5], 2]
+    expect: true
+  - args: [[1, 2, 4], 3]
+    expect: false
+  - args: [[1, 1, 2, 3], 2]
+    expect: false
+  - args: [[5, 6, 6, 7, 7, 8], 3]
+    expect: true
+# No large: LeetCode allows at most 10⁴ cards, and the Brute force's list scans run at C speed. The slowest
+# input I could build (100 values × 100 copies, groups of 100) takes it about 0.25 s.
+---
+
+## Intuition
+
+Lay the cards out in order. Look at the lowest card: nothing below it is left, so it can't sit in the middle or at the end of a run. It has to start one, which means the next `groupSize - 1` values must all be there too. Take that run out and repeat with the new lowest card. If a needed card is ever missing, the hand can't be split.
+
+## Brute force
+
+Sort the cards, then repeatedly build a run from the lowest card left, removing each card of the run from the list.
+
+1. Sort the hand into `cards`.
+2. Take `first`, the lowest card left.
+3. For each value `v` from `first` to `first + groupSize - 1`, return `False` if `v` isn't in `cards`; otherwise remove one `v`.
+4. When `cards` is empty, return `True`.
+
+```python
+class Solution:
+    def isNStraightHand(self, hand: List[int], groupSize: int) -> bool:
+        cards = sorted(hand)
+        while cards:
+            first = cards[0]                # the lowest card must start a run
+            for v in range(first, first + groupSize):
+                if v not in cards:
+                    return False
+                cards.remove(v)             # scans the list for v, then shifts the rest
+        return True
+```
+
+Trace for `hand = [3, 2, 2, 4, 3, 4]`, `groupSize = 3`:
+
+| first | run removed | cards afterwards |
+|---|---|---|
+| 2 | 2, 3, 4 | `[2, 3, 4]` |
+| 2 | 2, 3, 4 | `[]` |
+
+**Complexity:** O(n²) time: each `in` and `remove` scans and shifts a list of up to n cards, once per card. O(n) extra space for `cards`.
+
+**What's wasted:** every lookup searches the list for a value, and the two runs starting at 2 are built one card at a time. Counting how many of each value you hold makes a lookup O(1), and all the runs that start at the same value can be taken out together.
+
+## Optimal
+
+Count the cards, then go through the distinct values in order: if `c` cards of value `x` are left, they all start runs, so take `c` cards of each of the next `groupSize` values.
+
+1. Return `False` if the number of cards isn't a multiple of `groupSize`.
+2. Count each value in `count`.
+3. For each value `x` in increasing order, let `c` be its count; skip it if `c` is 0.
+4. For each `v` from `x` to `x + groupSize - 1`, return `False` if `count[v]` is below `c`, else subtract `c`.
+
+```python
+class Solution:
+    def isNStraightHand(self, hand: List[int], groupSize: int) -> bool:
+        if len(hand) % groupSize:
+            return False
+        count = Counter(hand)
+        for x in sorted(count):
+            c = count[x]                    # c runs must start at x
+            if c == 0:
+                continue
+            for v in range(x, x + groupSize):
+                if count[v] < c:
+                    return False
+                count[v] -= c
+        return True
+```
+
+Trace for `hand = [3, 2, 2, 4, 3, 4]`, `groupSize = 3`, so `count = {2: 2, 3: 2, 4: 2}`:
+
+| x | c | runs taken | count afterwards |
+|---|---|---|---|
+| 2 | 2 | two of 2, 3, 4 | `{2: 0, 3: 0, 4: 0}` |
+| 3 | 0 | skip | unchanged |
+| 4 | 0 | skip | unchanged |
+
+**Complexity:** O(n log n) time: sorting the distinct values, then the inner loop runs `groupSize` times per value that starts runs, and those runs use up at least that many cards, so the loops do O(n) work in all. O(n) extra space for `count`.

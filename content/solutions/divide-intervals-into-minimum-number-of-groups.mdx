@@ -1,0 +1,100 @@
+---
+problem: divide-intervals-into-minimum-number-of-groups
+hook: "Only the room that empties first matters; if it's busy, all are."
+entry: minGroups
+harness: function
+cases:
+  - args: [[[1, 4], [2, 6], [5, 9], [7, 8]]]
+    expect: 2
+  - args: [[[1, 5], [5, 8]]]
+    expect: 2
+  - args: [[[1, 3], [5, 6], [8, 10], [11, 13]]]
+    expect: 1
+  - args: [[[3, 3]]]
+    expect: 1
+  - args: [[[1, 10], [1, 10], [1, 10]]]
+    expect: 3
+  - args: [[[6, 8], [1, 2], [3, 7], [2, 4]]]
+    expect: 2
+  - args: [[[1, 2], [1, 9], [3, 4]]]
+    expect: 2
+large:
+  args: "[[[1, 1000000]] * 100000]"
+  expect: 100000
+---
+
+## Intuition
+
+Think of booking talks into lecture rooms, where a room can't hold two talks that share even a single minute. Take the talks in order of start time. When a talk comes up, you only need to look at the room that becomes free the earliest: if even that room is still busy when the talk starts, every room is, and you have to open a new one. Otherwise put the talk in that room. The number of rooms you end up with is the answer.
+
+## Brute force
+
+Take the intervals in order of start and put each one in the first group whose last interval has already ended, scanning the groups one by one.
+
+1. Sort `intervals` by start.
+2. For each `start`, `end`, scan the groups for one whose `last_end` is before `start`.
+3. If one is found, its `last_end` becomes `end`.
+4. If none is, open a new group ending at `end`; return the number of groups.
+
+```python
+class Solution:
+    def minGroups(self, intervals: List[List[int]]) -> int:
+        intervals.sort()
+        last_end = []                      # last_end[g] = end of the latest interval in group g
+        for start, end in intervals:
+            for g in range(len(last_end)):
+                if last_end[g] < start:    # strictly before: ends are inclusive
+                    last_end[g] = end
+                    break
+            else:                          # no group was free
+                last_end.append(end)
+        return len(last_end)
+```
+
+Trace for `intervals = [[1, 4], [2, 6], [5, 9], [7, 8]]`:
+
+| start | end | groups checked | last_end afterwards |
+|---|---|---|---|
+| 1 | 4 | none yet, open one | `[4]` |
+| 2 | 6 | 4 < 2? no; open one | `[4, 6]` |
+| 5 | 9 | 4 < 5? yes, group 0 | `[9, 6]` |
+| 7 | 8 | 9 < 7? no; 6 < 7? yes | `[9, 8]` |
+
+**Complexity:** O(n log n + n · g) time, where g is the number of groups: each interval may scan every group. When all intervals overlap, g = n, so O(n²). O(g) extra space for `last_end`, besides the sort's temporary memory.
+
+**What's wasted:** each interval scans the groups one by one, checking busy groups again and again. Only the group whose `last_end` is smallest needs checking: if it isn't free, none is. A min-heap keeps that group on top.
+
+## Optimal
+
+Sort by start and keep each group's last end in a min-heap; reuse the group on top if it has ended, otherwise open a new one.
+
+1. Sort `intervals` by start, and start an empty min-heap `ends`.
+2. For each `start`, `end`, look at the smallest end on top of `ends`.
+3. If it is before `start`, replace it with `end`: that group takes the interval.
+4. Otherwise push `end` as a new group; the answer is the size of `ends`.
+
+```python
+class Solution:
+    def minGroups(self, intervals: List[List[int]]) -> int:
+        intervals.sort()
+        ends = []                          # min-heap: the last end of each group
+        for start, end in intervals:
+            if ends and ends[0] < start:   # the group that frees up first is free
+                heapreplace(ends, end)
+            else:
+                heappush(ends, end)
+        return len(ends)
+```
+
+Trace for `intervals = [[1, 4], [2, 6], [5, 9], [7, 8]]`:
+
+| start | end | ends[0] < start? | ends afterwards |
+|---|---|---|---|
+| 1 | 4 | heap empty | `[4]` |
+| 2 | 6 | 4 < 2: no | `[4, 6]` |
+| 5 | 9 | 4 < 5: yes | `[6, 9]` |
+| 7 | 8 | 6 < 7: yes | `[8, 9]` |
+
+Two groups: `[1, 4]`, `[5, 9]` in one, `[2, 6]`, `[7, 8]` in the other.
+
+**Complexity:** O(n log n) time: the sort, then one heap operation of O(log n) per interval. O(n) extra space for `ends` in the worst case, plus the sort's temporary memory.

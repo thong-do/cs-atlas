@@ -1,0 +1,140 @@
+---
+problem: jump-game
+hook: "Carry one number, your farthest reach; fail only if you outrun it."
+entry: canJump
+harness: function
+cases:
+  - args: [[2, 1, 0, 3]]
+    expect: false
+  - args: [[1, 2, 0, 1]]
+    expect: true
+  - args: [[0]]
+    expect: true
+  - args: [[0, 1]]
+    expect: false
+  - args: [[2, 0, 0]]
+    expect: true
+  - args: [[3, 1, 0, 1, 0]]
+    expect: true
+  - args: [[1, 0, 1, 0]]
+    expect: false
+  - args: [[5, 0, 0, 0, 0, 0]]
+    expect: true
+# Forty 2s then a gap of two 0s: the end can't be reached, so the Brute force tries every one of the
+# Fibonacci-many ways through the 2s (about 5·10⁸ calls). Short, but legal, and only 41 calls deep.
+# Kept short on purpose: at LeetCode's 10⁴ elements the O(n²) Better still passes (about 0.7 s), so no legal
+# large can catch a secretly quadratic Optimal, and a long input would stop the Brute force by Python's
+# recursion limit rather than by time.
+large:
+  args: "[[2] * 40 + [0, 0, 5]]"
+  expect: false
+---
+
+## Intuition
+
+Picture stepping stones across a river, each marked with how many stones you may jump forward from it. Walk along the stones from the bank, keeping in your head the farthest stone you could reach from any stone so far. Every stone up to that mark is reachable, because you can always jump short. If you ever stand at a stone beyond the mark, you couldn't have got there, and neither can you get to anything after it.
+
+## Brute force
+
+From the first index, try every jump length, and from wherever you land try every jump length again, until some path reaches the last index.
+
+1. Let `last` be the last index; `can_reach_end(i)` says whether `last` is reachable from `i`.
+2. If `i` is `last`, return `True`.
+3. Otherwise try each `step` from 1 to `nums[i]`, and return `True` if `can_reach_end(i + step)` does.
+4. If no step works, return `False`.
+
+```python
+class Solution:
+    def canJump(self, nums: List[int]) -> bool:
+        last = len(nums) - 1
+
+        def can_reach_end(i):
+            if i == last:
+                return True
+            for step in range(1, min(nums[i], last - i) + 1):
+                if can_reach_end(i + step):
+                    return True
+            return False
+
+        return can_reach_end(0)
+```
+
+Trace for `nums = [2, 1, 0, 3]`, one row per call:
+
+| call | i | nums[i] | result |
+|---|---|---|---|
+| 1 | 0 | 2 | tries steps 1 and 2 |
+| 2 | 1 | 1 | tries step 1 |
+| 3 | 2 | 0 | `False`: no step |
+| 4 | 2 | 0 | `False` again, reached by step 2 from 0 |
+
+Every path ends on index 2, so `can_reach_end(0)` is `False`.
+
+**Complexity:** exponential time in the worst case: each sequence of jumps is a separate path, and with jumps of 2 the number of paths grows like the Fibonacci numbers. O(n) extra space for the recursion stack.
+
+**What's wasted:** index 2 is explored twice, once per path that lands on it, and on longer inputs an index can be reached along exponentially many paths. Whether an index is reachable doesn't depend on how you got there, so each index needs settling only once.
+
+## Better
+
+Go through the indexes in order, and from every index already known to be reachable, mark all the indexes it can jump to.
+
+1. Mark index 0 as reachable in `reachable`.
+2. For each `i` that is marked, mark every `j` from `i + 1` to `i + nums[i]`.
+3. Return whether the last index is marked.
+
+```python
+class Solution:
+    def canJump(self, nums: List[int]) -> bool:
+        n = len(nums)
+        reachable = [False] * n
+        reachable[0] = True
+        for i in range(n):
+            if reachable[i]:
+                for j in range(i + 1, min(n, i + nums[i] + 1)):
+                    reachable[j] = True
+        return reachable[-1]
+```
+
+Trace for `nums = [2, 1, 0, 3]`:
+
+| i | reachable[i]? | marks | reachable afterwards |
+|---|---|---|---|
+| 0 | yes | 1, 2 | `[T, T, T, F]` |
+| 1 | yes | 2 | `[T, T, T, F]` |
+| 2 | yes | none | `[T, T, T, F]` |
+| 3 | no | | `[T, T, T, F]` |
+
+**Complexity:** O(n²) time in the worst case: each reachable index can mark up to n later ones. O(n) extra space for `reachable`.
+
+**What's wasted:** index 2 is marked twice, and in general the inner loop re-marks indexes that are already marked. The marked indexes always form one unbroken run from 0, since you can always jump short, so the only fact worth keeping is where that run ends.
+
+## Optimal
+
+Walk once, keeping `reach`, the farthest index reachable so far; fail if you reach an index beyond it.
+
+1. Start `reach` at 0.
+2. For each index `i` with jump length `step`, return `False` if `i` is past `reach`.
+3. Otherwise raise `reach` to `i + step` when that is farther.
+4. If the walk ends, every index was reachable: return `True`.
+
+```python
+class Solution:
+    def canJump(self, nums: List[int]) -> bool:
+        reach = 0                           # every index up to reach can be landed on
+        for i, step in enumerate(nums):
+            if i > reach:
+                return False                # i can't be reached, so neither can the end
+            reach = max(reach, i + step)
+        return True
+```
+
+Trace for `nums = [2, 1, 0, 3]`:
+
+| i | step | i > reach? | reach afterwards |
+|---|---|---|---|
+| 0 | 2 | no | 2 |
+| 1 | 1 | no | 2 |
+| 2 | 0 | no | 2 |
+| 3 | 3 | yes, 3 > 2 | return `False` |
+
+**Complexity:** O(n) time: one pass with constant work per index. O(1) extra space.

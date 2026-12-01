@@ -1,0 +1,124 @@
+---
+problem: number-of-islands
+hook: "Count an island, then sink it, so you never count it twice."
+entry: numIslands
+harness: function
+cases:
+  - args: [[["1", "1", "0"], ["0", "0", "1"], ["1", "0", "1"]]]
+    expect: 3
+  - args: [[["0"]]]
+    expect: 0
+  - args: [[["1"]]]
+    expect: 1
+  - args: [[["1", "0", "1", "0", "1"]]]
+    expect: 3
+  - args: [[["1", "1", "1"], ["0", "1", "0"], ["1", "1", "1"]]]
+    expect: 1
+  - args: [[["1", "0"], ["0", "1"]]]
+    expect: 2
+  - args: [[["0", "1", "0"], ["1", "0", "1"], ["0", "1", "0"]]]
+    expect: 4
+  - args: [[["1", "1", "1"], ["1", "0", "1"], ["1", "1", "1"]]]
+    expect: 1
+  - args: [[["1", "1", "0", "1", "1"]]]
+    expect: 2
+  - args: [[["1"], ["1"], ["0"], ["1"]]]
+    expect: 2
+large:
+  args: "[[['1'] * 300 for _ in range(300)]]"
+  expect: 1
+---
+
+## Intuition
+
+Fly over a map in rows, from the top-left corner. The first time you see land that you haven't counted, you've found a new island: count it, then walk over every bit of land joined to it, up, down, left or right, and sink it into the sea. Later rows can no longer see any part of that island, so each island is counted exactly once, when you first fly over it.
+
+## Brute force
+
+For every land cell, explore its whole island, and count the island only if this cell is the island's first cell in reading order.
+
+1. For each land cell `(r, c)`, collect every cell of its island in `seen` by spreading through land.
+2. Find the island's first cell in reading order: the smallest row, then the smallest column.
+3. Add one to `count` only if that first cell is `(r, c)`.
+
+```python
+class Solution:
+    def numIslands(self, grid: List[List[str]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+
+        def first_cell(r, c):                       # explore the whole island from (r, c)
+            seen = {(r, c)}
+            queue = deque([(r, c)])
+            while queue:
+                cr, cc = queue.popleft()
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nr, nc = cr + dr, cc + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1" and (nr, nc) not in seen:
+                        seen.add((nr, nc))
+                        queue.append((nr, nc))
+            return min(seen)                        # smallest row, then smallest column
+
+        count = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] == "1" and first_cell(r, c) == (r, c):
+                    count += 1
+        return count
+```
+
+Trace for `grid = [["1","1","0"], ["0","0","1"], ["1","0","1"]]`, cells written as (row, column):
+
+| land cell | island's first cell | counted? |
+|---|---|---|
+| (0, 0) | (0, 0) | yes, `count` = 1 |
+| (0, 1) | (0, 0) | no |
+| (1, 2) | (1, 2) | yes, `count` = 2 |
+| (2, 0) | (2, 0) | yes, `count` = 3 |
+| (2, 2) | (1, 2) | no |
+
+**Complexity:** O((m · n)²) time for an m × n grid in the worst case: an island of k cells is explored k times, once from each of its cells, and an all-land grid is one island of m · n cells. O(m · n) extra space for `seen` and the queue.
+
+**What's wasted:** the island `(0, 0)`, `(0, 1)` is explored twice, once from each of its cells, only to throw the second result away. Once an island has been explored, its cells need never be looked at again, so marking them as you go means each cell is explored once.
+
+## Optimal
+
+Scan the grid; at each land cell, count a new island and sink the whole island to water with a breadth-first search, so its other cells are never seen as land again.
+
+1. Scan the cells `(r, c)` in reading order.
+2. At a land cell, add one to `count`, turn it to water and put it in `queue`.
+3. Take cells from `queue`, turning each land neighbour to water and adding it to `queue`.
+4. When the scan ends, return `count`.
+
+```python
+class Solution:
+    def numIslands(self, grid: List[List[str]]) -> int:
+        rows, cols = len(grid), len(grid[0])
+        count = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != "1":
+                    continue
+                count += 1                          # first sight of a new island
+                grid[r][c] = "0"
+                queue = deque([(r, c)])
+                while queue:                        # sink the rest of it
+                    cr, cc = queue.popleft()
+                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1":
+                            grid[nr][nc] = "0"      # sink it when it joins the queue
+                            queue.append((nr, nc))
+        return count
+```
+
+Trace for the same grid:
+
+| scan reaches | count | sunk |
+|---|---|---|
+| (0, 0) | 1 | (0, 0), (0, 1) |
+| (1, 2) | 2 | (1, 2), (2, 2) |
+| (2, 0) | 3 | (2, 0) |
+
+The scan passes (0, 1) and (2, 2) as water, because they were sunk with their islands.
+
+**Complexity:** O(m · n) time: each cell is sunk at most once and checks four neighbours. O(m · n) extra space for `queue` in the worst case. The code changes `grid`; copy it first if the caller still needs it.

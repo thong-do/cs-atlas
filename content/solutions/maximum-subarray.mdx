@@ -1,0 +1,98 @@
+---
+problem: maximum-subarray
+hook: "A losing streak can't help the future; drop it and start fresh."
+entry: maxSubArray
+harness: function
+cases:
+  - args: [[2, -5, 3]]
+    expect: 3
+  - args: [[-3, -1, -2]]
+    expect: -1
+  - args: [[7]]
+    expect: 7
+  - args: [[2, -5, 3, -1, 4, -6, 1]]
+    expect: 6
+  - args: [[1, 2, 3]]
+    expect: 6
+  - args: [[3, -2, 3]]
+    expect: 4
+  - args: [[-4, 0, -1]]
+    expect: 0
+large:
+  args: "[[(i * 37) % 201 - 100 for i in range(100000)]]"
+  expect: 370
+---
+
+## Intuition
+
+Walk along the numbers keeping a running total of the stretch you are in, like a gambler counting winnings since he sat down. While the total is positive, carrying it forward helps whatever comes next. Once it drops below zero, it can only drag down any stretch that includes it, so you'd rather have sat down fresh at the next number. Keep the best total you have seen at any point.
+
+## Brute force
+
+Try every start, extend the stretch one number at a time, and keep the largest `total` seen.
+
+1. Start `best` at the first number.
+2. For each start `i`, set `total` to 0.
+3. Extend the end `j` from `i` to the last index, adding `nums[j]` to `total`.
+4. Raise `best` to `total` whenever `total` is larger.
+
+```python
+class Solution:
+    def maxSubArray(self, nums: List[int]) -> int:
+        best = nums[0]
+        for i in range(len(nums)):
+            total = 0
+            for j in range(i, len(nums)):
+                total += nums[j]            # total is the sum of nums[i .. j]
+                best = max(best, total)
+        return best
+```
+
+Trace for `nums = [2, -5, 3]`:
+
+| i | j | total | best |
+|---|---|---|---|
+| 0 | 0 | 2 | 2 |
+| 0 | 1 | -3 | 2 |
+| 0 | 2 | 0 | 2 |
+| 1 | 1 | -5 | 2 |
+| 1 | 2 | -2 | 2 |
+| 2 | 2 | 3 | 3 |
+
+**Complexity:** O(n²) time: all n(n + 1)/2 stretches are summed, each in O(1) by extending the one before. O(1) extra space.
+
+**What's wasted:** stretches that start with a negative-sum prefix are still extended, though dropping that prefix gives a larger total with the same end. In the trace, every stretch starting at 0 or 1 that reaches index 2 loses to the stretch `[3]` alone. For each end, only the best stretch ending there matters.
+
+## Optimal
+
+Walk once with a running total `cur` of the best stretch ending here: if `cur` went negative, drop it and start again from the current number (Kadane's algorithm).
+
+1. Start `best` at the first number and `cur` at 0.
+2. For each number `x`, reset `cur` to 0 if it is negative.
+3. Add `x` to `cur`.
+4. Raise `best` to `cur` whenever `cur` is larger.
+
+```python
+class Solution:
+    def maxSubArray(self, nums: List[int]) -> int:
+        best = nums[0]
+        cur = 0                             # best sum of a stretch ending just before x
+        for x in nums:
+            if cur < 0:
+                cur = 0                     # a negative run only hurts what follows
+            cur += x
+            best = max(best, cur)
+        return best
+```
+
+Trace for `nums = [2, -5, 3]`:
+
+| x | cur before | reset? | cur afterwards | best |
+|---|---|---|---|---|
+| 2 | 0 | no | 2 | 2 |
+| -5 | 2 | no | -3 | 2 |
+| 3 | -3 | yes | 3 | 3 |
+
+`best` starts at the first number rather than 0, so an all-negative list like `[-3, -1, -2]` returns -1, not 0.
+
+**Complexity:** O(n) time: one pass with constant work per number. O(1) extra space.

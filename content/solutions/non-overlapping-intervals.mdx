@@ -1,0 +1,99 @@
+---
+problem: non-overlapping-intervals
+hook: "Book the meeting that finishes first; the room frees up soonest."
+entry: eraseOverlapIntervals
+harness: function
+cases:
+  - args: [[[1, 10], [2, 3], [4, 5]]]
+    expect: 1
+  - args: [[[1, 2], [2, 3]]]
+    expect: 0
+  - args: [[[1, 2], [1, 2], [1, 2]]]
+    expect: 2
+  - args: [[[5, 6]]]
+    expect: 0
+  - args: [[[-5, -1], [-3, 0], [0, 4]]]
+    expect: 1
+  - args: [[[1, 2], [2, 3], [3, 4], [1, 3]]]
+    expect: 1
+  - args: [[[0, 5], [1, 2], [2, 3], [3, 4], [4, 6]]]
+    expect: 1
+large:
+  args: "[[[i, i + 1] for i in range(-50000, 50000)]]"
+  expect: 0
+---
+
+## Intuition
+
+You manage one meeting room and have more requests than fit, and you want to turn away as few as possible. Whatever meeting goes first, the best choice is the one that finishes earliest: it frees the room soonest, so it can never block more of the later meetings than any other first choice would. Book it, cross off every request that clashes with it, and repeat with the next meeting to finish. The requests you crossed off are the ones you remove.
+
+## Brute force
+
+Count the most intervals you can keep with a table: for each interval, try every earlier one as the interval kept just before it.
+
+1. Sort `intervals` by start.
+2. Set `best[i]` to 1: interval `i` alone.
+3. For each earlier `j` that ends by the time `i` starts, try `best[j] + 1` for `best[i]`.
+4. Return the number of intervals minus the largest `best`.
+
+```python
+class Solution:
+    def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+        intervals = sorted(intervals)
+        n = len(intervals)
+        best = [1] * n                 # best[i] = most kept intervals, ending with interval i
+        for i in range(n):
+            for j in range(i):
+                if intervals[j][1] <= intervals[i][0]:    # j ends before i starts
+                    best[i] = max(best[i], best[j] + 1)
+        return n - max(best)
+```
+
+Trace for `intervals = [[1, 10], [2, 3], [4, 5]]` (already sorted by start):
+
+| i | j | j ends before i starts? | best afterwards |
+|---|---|---|---|
+| 1 | 0 | `[1, 10]` before `[2, 3]`: no | `[1, 1, 1]` |
+| 2 | 0 | `[1, 10]` before `[4, 5]`: no | `[1, 1, 1]` |
+| 2 | 1 | `[2, 3]` before `[4, 5]`: yes | `[1, 1, 2]` |
+
+At most 2 intervals can stay, so 3 − 2 = 1 is removed.
+
+**Complexity:** O(n²) time: every pair `j < i` is checked once, after an O(n log n) sort. O(n) extra space for `best` and the sorted copy.
+
+**What's wasted:** for each interval, the inner loop searches all earlier intervals for the best one to follow. But among the intervals you could keep next, the one that ends earliest is never a worse choice, so a single pass in order of end, remembering only the last kept end, makes the same decision with no search.
+
+## Optimal
+
+Sort by end and sweep once: keep each interval that starts at or after the last kept end, and count the rest as removed.
+
+1. Sort `intervals` by end.
+2. Start `kept_end` at minus infinity and `removed` at 0.
+3. If `start` is at least `kept_end`, keep the interval: set `kept_end` to its `end`.
+4. Otherwise it clashes with a kept interval: add one to `removed`.
+
+```python
+class Solution:
+    def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+        intervals.sort(key=lambda iv: iv[1])     # earliest finish first
+        removed = 0
+        kept_end = float("-inf")
+        for start, end in intervals:
+            if start >= kept_end:                # touching is fine: [1, 2] and [2, 3] don't overlap
+                kept_end = end
+            else:
+                removed += 1
+        return removed
+```
+
+Trace for `intervals = [[1, 10], [2, 3], [4, 5]]`, sorted by end to `[[2, 3], [4, 5], [1, 10]]`:
+
+| start | end | start ≥ kept_end? | kept_end afterwards | removed |
+|---|---|---|---|---|
+| 2 | 3 | yes, 2 ≥ −∞ | 3 | 0 |
+| 4 | 5 | yes, 4 ≥ 3 | 5 | 0 |
+| 1 | 10 | no, 1 < 5 | 5 | 1 |
+
+With the same rule, sorting by start would have kept `[1, 10]` first and then had to remove both short meetings.
+
+**Complexity:** O(n log n) time for the sort; the sweep is O(n). O(1) extra space besides the sort's temporary memory.

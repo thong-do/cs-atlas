@@ -1,0 +1,164 @@
+---
+problem: valid-parenthesis-string
+hook: "Keep the fewest and most open brackets; fail if most goes negative."
+entry: checkValidString
+harness: function
+cases:
+  - args: ["(*)"]
+    expect: true
+  - args: ["(*))"]
+    expect: true
+  - args: [")(*"]
+    expect: false
+  - args: ["*"]
+    expect: true
+  - args: ["("]
+    expect: false
+  - args: ["((*)"]
+    expect: true
+  - args: ["(((*)"]
+    expect: false
+  - args: ["**(("]
+    expect: false
+  - args: ["(*()"]
+    expect: true
+# 51 opening brackets then 49 stars can never balance, so the Brute force tries all 3⁴⁹ meanings of the stars.
+large:
+  args: "['(' * 51 + '*' * 49]"
+  expect: false
+---
+
+## Intuition
+
+Read the string left to right, counting how many brackets are open. A star could be an opening bracket, a closing one or nothing, so instead of one count you keep a range: the fewest open brackets you could have and the most. An opening bracket raises both ends, a closing one lowers both, and a star stretches the range one each way. If even the most drops below zero, there are too many closing brackets. The fewest can't go below zero, since a star you'd have read as closing can be read as nothing instead. At the end, the string balances if zero is still in the range.
+
+## Brute force
+
+Try all three meanings of every star, one at a time, and accept if any choice balances.
+
+1. `can(i, open_count)` says whether `s[i:]` can close exactly `open_count` open brackets.
+2. Fail if `open_count` is negative; at the end of the string, succeed only if it is 0.
+3. A bracket moves `open_count` up or down by one; a star tries up, down and unchanged.
+
+```python
+class Solution:
+    def checkValidString(self, s: str) -> bool:
+        def can(i, open_count):
+            if open_count < 0:
+                return False
+            if i == len(s):
+                return open_count == 0
+            if s[i] == "(":
+                return can(i + 1, open_count + 1)
+            if s[i] == ")":
+                return can(i + 1, open_count - 1)
+            return (can(i + 1, open_count + 1)      # star as "("
+                    or can(i + 1, open_count - 1)   # star as ")"
+                    or can(i + 1, open_count))      # star as nothing
+
+        return can(0, 0)
+```
+
+Trace for `s = "(*)"`, one row per call:
+
+| i | open_count | outcome |
+|---|---|---|
+| 0 | 0 | `(`: go on with 1 |
+| 1 | 1 | star: try 2, then 0, then 1 |
+| 2 | 2 | `)`: go on with 1 |
+| 3 | 1 | end, not 0: `False` |
+| 2 | 0 | `)`: go on with -1 |
+| 3 | -1 | negative: `False` |
+| 2 | 1 | `)`: go on with 0 |
+| 3 | 0 | end at 0: `True` |
+
+**Complexity:** O(3ᵏ · n) time for k stars in the worst case: each star triples the number of paths, and each path is up to n calls long. O(n) extra space for the recursion stack.
+
+**What's wasted:** different choices reach the same `(i, open_count)` pair and explore it again: in `"**"`, reading the stars as `(` then `)`, or as nothing twice, both arrive at the end with 0 open. Only which counts are possible at each position matters, not how they were reached.
+
+## Better
+
+Walk the string once, keeping the set `opens` of every open-bracket count that some reading of the stars could give so far.
+
+1. Start with `opens` holding just 0.
+2. For each character `ch`, build `nxt` from every count `o` in `opens`: up one, down one, or for a star all three, never below 0.
+3. If `nxt` is empty, return `False`; otherwise it becomes `opens`.
+4. At the end, return whether 0 is in `opens`.
+
+```python
+class Solution:
+    def checkValidString(self, s: str) -> bool:
+        opens = {0}                         # every possible count of open brackets
+        for ch in s:
+            nxt = set()
+            for o in opens:
+                if ch == "(":
+                    nxt.add(o + 1)
+                elif ch == ")":
+                    if o > 0:
+                        nxt.add(o - 1)
+                else:
+                    nxt.add(o + 1)
+                    nxt.add(o)
+                    if o > 0:
+                        nxt.add(o - 1)
+            opens = nxt
+            if not opens:
+                return False
+        return 0 in opens
+```
+
+Trace for `s = "(*)"`:
+
+| ch | opens afterwards |
+|---|---|
+| `(` | `{1}` |
+| `*` | `{0, 1, 2}` |
+| `)` | `{0, 1}` |
+
+0 is in the final set, so the string can balance.
+
+**Complexity:** O(n²) time: `opens` holds at most n + 1 counts, and each character updates every one of them. O(n) extra space for the sets.
+
+**What's wasted:** `opens` is always an unbroken run of counts, like `{0, 1, 2}`: shifting a run, or widening it by one on each side, gives another run. Storing and updating every count in between is unnecessary when its two ends describe it fully.
+
+## Optimal
+
+Keep only the ends of that run: `low`, the fewest open brackets possible, and `high`, the most.
+
+1. Start `low` and `high` at 0.
+2. `(` raises both, `)` lowers both, and a star lowers `low` and raises `high`.
+3. If `high` drops below 0, return `False`; otherwise lift `low` back to 0 if it went below.
+4. At the end, return whether `low` is 0.
+
+```python
+class Solution:
+    def checkValidString(self, s: str) -> bool:
+        low = high = 0                      # fewest and most open brackets possible
+        for ch in s:
+            if ch == "(":
+                low += 1
+                high += 1
+            elif ch == ")":
+                low -= 1
+                high -= 1
+            else:
+                low -= 1
+                high += 1
+            if high < 0:
+                return False                # too many ")" whatever the stars are
+            low = max(low, 0)               # a star read as ")" can be read as nothing
+        return low == 0
+```
+
+Trace for `s = "(*)"`:
+
+| ch | low before lift | high | low afterwards |
+|---|---|---|---|
+| `(` | 1 | 1 | 1 |
+| `*` | 0 | 2 | 0 |
+| `)` | -1 | 1 | 0 |
+
+These are exactly the ends of the Better's sets, `{1}`, `{0, 1, 2}` and `{0, 1}`. `low` ends at 0, so the answer is `True`.
+
+**Complexity:** O(n) time: one pass with constant work per character. O(1) extra space.

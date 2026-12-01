@@ -1,0 +1,103 @@
+---
+problem: car-fleet
+hook: "Walking back from the finish, only a later arrival starts a fleet."
+entry: carFleet
+harness: function
+cases:
+  - args: [10, [6, 0, 4, 8], [1, 2, 3, 2]]
+    expect: 3
+  - args: [5, [2], [3]]
+    expect: 1
+  - args: [12, [0, 4, 8], [3, 2, 1]]
+    expect: 1
+  - args: [20, [0, 5, 10], [1, 1, 1]]
+    expect: 3
+  - args: [10, [0, 5], [2, 1]]
+    expect: 1
+  - args: [100, [10, 30, 50, 70, 90], [3, 7, 2, 5, 1]]
+    expect: 3
+  - args: [10, [6, 4, 1], [1, 3, 3]]
+    expect: 1
+large:
+  args: "[10 ** 6, list(range(100000)), [1] * 100000]"
+  expect: 100000
+---
+
+## Intuition
+
+Stand at the finish line and look back down the one-lane road. For each car, work out when it would arrive if the road were empty. The car nearest the finish arrives when it arrives. The next car back either would arrive no later than the group in front of it, in which case it catches up and gets stuck behind them, joining their group, or it would arrive later, and then it never catches them and leads a new group. Going car by car away from the finish, a new group starts exactly when a car would arrive later than every car in front of it.
+
+## Brute force
+
+A car joins a fleet if some car ahead of it would arrive no earlier than it; count the cars for which no such car exists.
+
+1. Work out each car's arrival time, `time[i]`, as if alone on the road.
+2. For each car `i`, look at every car `j` ahead of it.
+3. If some `j` has `time[j] >= time[i]`, car `i` catches up and isn't counted.
+4. Otherwise car `i` starts a fleet: add 1 to `fleets`.
+
+```python
+class Solution:
+    def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+        n = len(position)
+        time = [(target - position[i]) / speed[i] for i in range(n)]
+        fleets = 0
+        for i in range(n):
+            blocked = False
+            for j in range(n):
+                if position[j] > position[i] and time[j] >= time[i]:
+                    blocked = True    # car i catches car j before the finish
+                    break
+            if not blocked:
+                fleets += 1
+        return fleets
+```
+
+Trace for `target = 10`, `position = [6, 0, 4, 8]`, `speed = [1, 2, 3, 2]`:
+
+| i | position[i] | time[i] | caught car | fleets |
+|---|---|---|---|---|
+| 0 | 6 | 4.0 | none | 1 |
+| 1 | 0 | 5.0 | none | 2 |
+| 2 | 4 | 2.0 | car 0 | 2 |
+| 3 | 8 | 1.0 | none | 3 |
+
+Car 2 would finish at 2.0, but car 0, ahead of it, takes until 4.0, so car 2 gets stuck behind car 0.
+
+**Complexity:** O(n²) time: each car looks at all n cars. O(n) extra space for `time`.
+
+**What's wasted:** each car rescans every car ahead of it, when all it needs is the latest arrival time among them. Taking the cars in order of position, nearest the finish first, that one number can be carried along instead of recomputed.
+
+## Optimal
+
+Sort the cars nearest the finish first and keep a stack of each fleet's arrival time; a car whose time is later than the top starts a new fleet.
+
+1. Pair each position with its speed, and sort the pairs nearest the finish first.
+2. For each car, work out `time`, its arrival time if alone.
+3. If `stack` is empty or `time` is later than its top, push `time`: a new fleet.
+4. Otherwise the car catches the fleet on top and joins it. Return the size of `stack`.
+
+```python
+class Solution:
+    def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+        cars = sorted(zip(position, speed), reverse=True)    # nearest the finish first
+        stack = []                                           # arrival time of each fleet
+        for p, s in cars:
+            time = (target - p) / s
+            if not stack or time > stack[-1]:
+                stack.append(time)    # can't catch the fleet ahead: a new fleet
+        return len(stack)
+```
+
+Trace for `target = 10`, `position = [6, 0, 4, 8]`, `speed = [1, 2, 3, 2]`, sorted to `[(8, 2), (6, 1), (4, 3), (0, 2)]`:
+
+| p | s | time | stack afterwards |
+|---|---|---|---|
+| 8 | 2 | 1.0 | `[1.0]` |
+| 6 | 1 | 4.0 | `[1.0, 4.0]` |
+| 4 | 3 | 2.0 | `[1.0, 4.0]`, joins |
+| 0 | 2 | 5.0 | `[1.0, 4.0, 5.0]` |
+
+Three fleets. The car at 4 is fast, but the fleet in front of it arrives at 4.0, so it slows down and joins that fleet. The top of `stack` is always the latest arrival time so far, because a time is pushed only when it is later than the top.
+
+**Complexity:** O(n log n) time for the sort, then O(n) for the walk. O(n) extra space for `cars` and `stack`.

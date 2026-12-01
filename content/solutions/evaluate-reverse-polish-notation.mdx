@@ -1,0 +1,112 @@
+---
+problem: evaluate-reverse-polish-notation
+hook: "Numbers wait on the pile; an operator eats the top two."
+entry: evalRPN
+harness: function
+# No large: the Brute force's splices run at C speed and its rescans stop at the first operator, so even
+# 10,000 tokens with every operator at the end (LeetCode's maximum) finish in about 0.3 seconds.
+cases:
+  - args: [["2", "7", "-", "2", "/"]]
+    expect: -2
+  - args: [["42"]]
+    expect: 42
+  - args: [["3", "4", "+", "2", "*"]]
+    expect: 14
+  - args: [["7", "-2", "/"]]
+    expect: -3
+  - args: [["6", "2", "3", "*", "-", "-4", "*"]]
+    expect: 0
+  - args: [["10", "3", "/", "5", "1", "-", "*"]]
+    expect: 12
+---
+
+## Intuition
+
+Read the tokens like a cook working through an order slip: each number is an ingredient set on the counter, and each operator is a step that takes the two most recently set-down ingredients and combines them into one. The result goes back on the counter, ready for the next step. The order matters for minus and divide: the one set down first is on the left. When the slip is done, one thing is left on the counter, and that is the answer.
+
+## Brute force
+
+Find the first operator, apply it to the two tokens just before it, replace those three tokens with the result, and repeat until one token is left.
+
+1. Scan `tokens` from the start for the first operator, at index `i`.
+2. Apply it to `a = tokens[i - 2]` and `b = tokens[i - 1]`, giving `value`.
+3. Replace the three tokens with `value`, and repeat while more than one token is left.
+
+```python
+class Solution:
+    def evalRPN(self, tokens: List[str]) -> int:
+        tokens = list(tokens)
+        ops = {"+", "-", "*", "/"}
+        while len(tokens) > 1:
+            i = 0
+            while tokens[i] not in ops:
+                i += 1
+            a, b, op = int(tokens[i - 2]), int(tokens[i - 1]), tokens[i]
+            if op == "+":
+                value = a + b
+            elif op == "-":
+                value = a - b
+            elif op == "*":
+                value = a * b
+            else:
+                value = int(a / b)            # truncate toward zero
+            tokens[i - 2:i + 1] = [str(value)]
+        return int(tokens[0])
+```
+
+Trace for `tokens = ["2", "7", "-", "2", "/"]`:
+
+| i | a | op | b | tokens afterwards |
+|---|---|---|---|---|
+| 2 | 2 | `-` | 7 | `["-5", "2", "/"]` |
+| 2 | -5 | `/` | 2 | `["-2"]` |
+
+-5 / 2 is -2.5, and dropping the fraction gives -2. Python's `//` would give -3, because it rounds down.
+
+**Complexity:** O(n²) time in the worst case: each round rescans from the start and the splice shifts every later token, and there are about n/2 rounds. O(n) extra space for the copy of `tokens`.
+
+**What's wasted:** every token before the spot just replaced is a number, yet each round scans them again, and each splice moves all the tokens after it. If the waiting numbers were kept on a pile as they are read, an operator would find its two operands on top, with no scanning and no shifting.
+
+## Optimal
+
+Push numbers onto `stack`; each operator pops the top two, `b` then `a`, and pushes `a` combined with `b`.
+
+1. For each `token`, if it is a number, push it onto `stack`.
+2. If it is an operator, pop `b`, then pop `a`.
+3. Push the result of `a` with `b`, dividing toward zero.
+4. At the end, return the one value left on `stack`.
+
+```python
+class Solution:
+    def evalRPN(self, tokens: List[str]) -> int:
+        stack = []
+        for token in tokens:
+            if token in {"+", "-", "*", "/"}:
+                b = stack.pop()               # the right operand is on top
+                a = stack.pop()
+                if token == "+":
+                    stack.append(a + b)
+                elif token == "-":
+                    stack.append(a - b)
+                elif token == "*":
+                    stack.append(a * b)
+                else:
+                    stack.append(int(a / b))  # truncate toward zero
+            else:
+                stack.append(int(token))
+        return stack[0]
+```
+
+Trace for `tokens = ["2", "7", "-", "2", "/"]`:
+
+| token | a | b | stack afterwards |
+|---|---|---|---|
+| `2` | | | `[2]` |
+| `7` | | | `[2, 7]` |
+| `-` | 2 | 7 | `[-5]` |
+| `2` | | | `[-5, 2]` |
+| `/` | -5 | 2 | `[-2]` |
+
+At the `-`, the 7 is popped first, so it becomes `b`, and the result is 2 − 7 = −5, not 7 − 2.
+
+**Complexity:** O(n) time: one push or two pops and a push per token. O(n) extra space for `stack`.

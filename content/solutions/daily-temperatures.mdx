@@ -1,0 +1,97 @@
+---
+problem: daily-temperatures
+hook: "Cold days wait in a pile until a warmer day answers them."
+entry: dailyTemperatures
+harness: function
+# No large: the answer is a list as long as the input, so an input big enough to make the Brute force time out
+# would need its whole answer written out here.
+cases:
+  - args: [[70, 68, 69, 72]]
+    expect: [3, 1, 1, 0]
+  - args: [[50]]
+    expect: [0]
+  - args: [[40, 40, 40]]
+    expect: [0, 0, 0]
+  - args: [[30, 31, 32, 33]]
+    expect: [1, 1, 1, 0]
+  - args: [[80, 75, 70, 65]]
+    expect: [0, 0, 0, 0]
+  - args: [[55, 60, 52, 52, 58, 61, 49]]
+    expect: [1, 4, 2, 1, 1, 0, 0]
+---
+
+## Intuition
+
+Picture each day writing "tell me when it gets warmer" on a card and putting it on a pile. When a new day arrives, it looks at the card on top: if that day was colder, today answers it, and the card comes off. It keeps answering cards until it reaches a day at least as warm as itself, and then puts its own card on top. The pile always runs from warmer at the bottom to colder at the top, so the cards a new day can answer are all on top, together. Cards still on the pile at the end never got a warmer day.
+
+## Brute force
+
+For each day, look ahead one day at a time until a warmer day turns up.
+
+1. Start `answer` as all zeros.
+2. For each day `i`, scan the later days `j` in order.
+3. At the first `j` warmer than day `i`, set `answer[i]` to `j - i` and stop scanning.
+
+```python
+class Solution:
+    def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+        n = len(temperatures)
+        answer = [0] * n
+        for i in range(n):
+            for j in range(i + 1, n):
+                if temperatures[j] > temperatures[i]:
+                    answer[i] = j - i
+                    break
+        return answer
+```
+
+Trace for `temperatures = [70, 68, 69, 72]`:
+
+| i | j | temperatures[j] | warmer? | answer[i] |
+|---|---|---|---|---|
+| 0 | 1 | 68 | no | |
+| 0 | 2 | 69 | no | |
+| 0 | 3 | 72 | yes | 3 |
+| 1 | 2 | 69 | yes | 1 |
+| 2 | 3 | 72 | yes | 1 |
+
+Day 3 has no later day, so `answer[3]` stays 0: `[3, 1, 1, 0]`.
+
+**Complexity:** O(n²) time in the worst case, such as steadily falling temperatures, where every day scans to the end. O(1) extra space besides `answer`.
+
+**What's wasted:** while day 0 looks ahead it walks past 68 and 69, and then day 1 and day 2 walk past the same days again for their own answers. Walking forward once, a single warm day can answer every colder day still waiting.
+
+## Optimal
+
+Keep a stack of the indices of days still waiting for a warmer day; each new day pops and answers every colder day on top, then waits itself (a monotonic stack).
+
+1. Start `answer` as all zeros and `stack` empty.
+2. For each day `i` with temperature `t`, pop each `j` from `stack` while day `j` is colder than `t`.
+3. Set `answer[j]` to `i - j` for each one popped.
+4. Push `i` onto `stack`.
+
+```python
+class Solution:
+    def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+        answer = [0] * len(temperatures)
+        stack = []                    # indices still waiting; their temperatures fall toward the top
+        for i, t in enumerate(temperatures):
+            while stack and temperatures[stack[-1]] < t:
+                j = stack.pop()
+                answer[j] = i - j
+            stack.append(i)
+        return answer
+```
+
+Trace for `temperatures = [70, 68, 69, 72]`:
+
+| i | t | popped, with answer | stack afterwards |
+|---|---|---|---|
+| 0 | 70 | | `[0]` |
+| 1 | 68 | | `[0, 1]` |
+| 2 | 69 | 1 gets 1 | `[0, 2]` |
+| 3 | 72 | 2 gets 1, 0 gets 3 | `[3]` |
+
+At `i = 3` the 72 answers two waiting days in one go. Index 3 is still on `stack` at the end, so its answer stays 0.
+
+**Complexity:** O(n) time: each index is pushed once and popped at most once, so the inner loop runs at most n times in total. O(n) extra space for `stack` when temperatures keep falling.

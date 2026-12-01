@@ -1,0 +1,133 @@
+---
+problem: copy-list-with-random-pointer
+hook: "Stand each copy behind its original: every copy is one step away."
+entry: copyRandomList
+harness: custom
+# Random pointers can't be written as a plain list. Each case lists [value, random index] per node (null for
+# no random), as LeetCode does. check defines LeetCode's Node, builds the list, and asserts that the copy has
+# the same shape, shares no node with the input, and leaves the input as it was.
+check: |
+  class Node:
+      def __init__(self, x, next=None, random=None):
+          self.val = int(x)
+          self.next = next
+          self.random = random
+
+  def run(Solution, case):
+      spec = case['nodes']
+      nodes = [Node(v) for v, _ in spec]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      for node, (_, r) in zip(nodes, spec):
+          node.random = nodes[r] if r is not None else None
+
+      def encode(head):
+          walked, index, node = [], {}, head
+          while node and len(walked) <= len(spec):
+              index[id(node)] = len(walked)
+              walked.append(node)
+              node = node.next
+          shape = [[n.val, index.get(id(n.random), 'outside') if n.random else None] for n in walked]
+          return shape, walked
+
+      head = nodes[0] if nodes else None
+      got, copied = encode(Solution().copyRandomList(head))
+      assert got == spec, f"expected {spec}, got {got}"
+      originals = {id(n) for n in nodes}
+      assert all(id(n) not in originals for n in copied), 'the copy reuses a node of the input'
+      assert encode(head)[0] == spec, 'the input list was changed'
+cases:
+  - nodes: [[7, 2], [3, 0], [5, null]]
+  - nodes: []
+  - nodes: [[1, 0]]
+  - nodes: [[1, null], [2, null]]
+  - nodes: [[4, 1], [4, 0], [4, 2]]
+  - nodes: [[2, 3], [8, null], [8, 1], [-1, 0]]
+---
+
+## Intuition
+
+Picture a class where each pupil holds the hand of the next pupil in line and also points at one classmate anywhere in the room. You must build an identical class of new pupils. Making the new pupils and lining them up is easy; the hard part is that a new pupil must point at the new copy of whoever the original pointed at. If each new pupil first stands right behind their original, then "the copy of the classmate I point at" is simply whoever stands behind that classmate.
+
+## Brute force
+
+Make a copy of every node first, remembering each one in a map `copies`, then wire up each copy's `next` and `random` by looking up copies in that map.
+
+1. Walk the list, making a new node for each `curr` and storing it as `copies[curr]`.
+2. Walk again, setting the copy's `next` to `copies[curr.next]` and its `random` to `copies[curr.random]`.
+3. Return `copies[head]`.
+
+```python
+class Solution:
+    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':
+        copies = {None: None}             # original node -> its copy
+        curr = head
+        while curr:
+            copies[curr] = Node(curr.val)
+            curr = curr.next
+        curr = head
+        while curr:
+            copies[curr].next = copies[curr.next]
+            copies[curr].random = copies[curr.random]
+            curr = curr.next
+        return copies[head]
+```
+
+Trace for nodes `7 → 3 → 5`, where 7 points at 5, 3 points at 7, and 5 points at nothing. Copies are marked with a prime (`7'` is the copy of 7):
+
+| curr | copy's next | copy's random |
+|---|---|---|
+| 7 | `3'` | `5'` |
+| 3 | `5'` | `7'` |
+| 5 | `None` | `None` |
+
+The answer is `7' → 3' → 5'`, with the same random pointers as the original, all aimed at copies.
+
+**Complexity:** O(n) time, two walks with an O(1) average lookup per pointer. O(n) extra space for `copies`, besides the n new nodes the answer needs.
+
+**What's wasted:** `copies` stores one extra entry per node only to answer "where is this node's copy?". If every copy sits right after its original in the list, the answer is just `original.next`, and no map is needed.
+
+## Optimal
+
+Weave each copy into the list right after its original, use that to set the copies' `random`, then unweave the two lists.
+
+1. Walk the list, putting a copy of each `curr` between `curr` and its old next.
+2. Walk again: if `curr.random` exists, the copy's `random` is `curr.random.next`, the copy of that node.
+3. Walk a third time, taking each `copy` out and relinking both lists.
+4. Return `copy_head`, the copy of the head.
+
+```python
+class Solution:
+    def copyRandomList(self, head: 'Optional[Node]') -> 'Optional[Node]':
+        if not head:
+            return None
+        curr = head
+        while curr:                       # weave: 7 -> 7' -> 3 -> 3' -> ...
+            curr.next = Node(curr.val, curr.next)
+            curr = curr.next.next
+        curr = head
+        while curr:                       # each original's next is its copy
+            if curr.random:
+                curr.next.random = curr.random.next
+            curr = curr.next.next
+        copy_head = head.next
+        curr = head
+        while curr:                       # unweave, restoring the original list
+            copy = curr.next
+            curr.next = copy.next
+            copy.next = copy.next.next if copy.next else None
+            curr = curr.next
+        return copy_head
+```
+
+Trace for the same list `7 → 3 → 5`:
+
+| after walk | list from head | copies' random |
+|---|---|---|
+| 1 (weave) | `7 → 7' → 3 → 3' → 5 → 5'` | not set yet |
+| 2 (random) | same | `7'` at `5'`, `3'` at `7'`, `5'` at `None` |
+| 3 (unweave) | `7 → 3 → 5` | unchanged |
+
+After walk 3, `copy_head` gives `7' → 3' → 5'`. In walk 2, 7 points at 5, and the node right after 5 is `5'`, so `7'` points at `5'`.
+
+**Complexity:** O(n) time, three walks. O(1) extra space besides the n new nodes the answer needs.

@@ -73,7 +73,11 @@ describe('solutions', () => {
     const { exercises } = getCatalog()
     const twoSum = exercises.find((e) => e.slug === 'two-sum')
     expect(twoSum && isProblem(twoSum) && twoSum.hook).toBeTruthy()
-    expect(exercises.find((e) => e.slug === '3sum')).not.toHaveProperty('hook')
+    for (const e of exercises) {
+      const solution = isProblem(e) ? (getExerciseDoc(e.slug) as ProblemDoc).solution : undefined
+      if (solution) expect(e, e.slug).toHaveProperty('hook')
+      else expect(e, e.slug).not.toHaveProperty('hook')
+    }
   })
 
   it('attaches the steps and body to the exercise doc', () => {
@@ -81,7 +85,6 @@ describe('solutions', () => {
     expect(doc.solution?.steps).toEqual(['intuition', 'brute-force', 'optimal'])
     expect(doc.solution?.body.length).toBeGreaterThan(0)
     expect((getExerciseDoc('contains-duplicate') as ProblemDoc).solution?.steps).toEqual(['intuition', 'brute-force', 'better', 'optimal'])
-    expect((getExerciseDoc('3sum') as ProblemDoc).solution).toBeUndefined()
   })
 
   it('keeps solution text out of the catalog', () => {

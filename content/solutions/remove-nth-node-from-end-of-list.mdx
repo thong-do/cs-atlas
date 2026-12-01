@@ -1,0 +1,99 @@
+---
+problem: remove-nth-node-from-end-of-list
+hook: "Send a friend n cars ahead; when they reach the end, cut."
+entry: removeNthFromEnd
+harness: function
+args: [listnode, plain]
+returns: listnode
+cases:
+  - args: [[1, 2, 3, 4, 5], 2]
+    expect: [1, 2, 3, 5]
+  - args: [[1, 2, 3, 4, 5], 1]
+    expect: [1, 2, 3, 4]
+  - args: [[1, 2, 3, 4, 5], 5]
+    expect: [2, 3, 4, 5]
+  - args: [[1], 1]
+    expect: []
+  - args: [[1, 2], 2]
+    expect: [2]
+  - args: [[6, 6, -3], 2]
+    expect: [6, -3]
+# No large: both approaches take O(n) time (two walks against one), and LeetCode allows at most 30 nodes,
+# so no input separates them.
+---
+
+## Intuition
+
+You want to remove the second-to-last car of a train, but you can only walk it from the front and don't know how long it is. Send a friend ahead by two cars, then walk together, keeping that gap. When your friend steps off the end, you are standing right where the car to remove is. If you start one step back, on the platform in front of the first car, you stop just before it instead, which is where you need to be to unhook it.
+
+## Brute force
+
+Walk the list once to count its `length`, then walk again to the node just before the one to remove.
+
+1. Count the nodes into `length`.
+2. Put a `dummy` node in front of the head and start `prev` on it.
+3. Move `prev` forward `length - n` times, so it stops just before the node to remove.
+4. Link `prev` past that node, and return `dummy.next`.
+
+```python
+class Solution:
+    def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        length = 0
+        curr = head
+        while curr:
+            length += 1
+            curr = curr.next
+        dummy = ListNode(0, head)         # in case the head itself is removed
+        prev = dummy
+        for _ in range(length - n):
+            prev = prev.next
+        prev.next = prev.next.next
+        return dummy.next
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`, `n = 2`:
+
+| length | length - n | prev stops on | removed |
+|---|---|---|---|
+| 5 | 3 | node 3 | node 4 |
+
+The answer is `1 → 2 → 3 → 5`.
+
+**Complexity:** O(L) time for a list of L nodes: one full walk to count, then up to L more steps. O(1) extra space.
+
+**What's wasted:** the first walk only learns where the end is, and the second walk covers most of the same nodes again. A second pointer sent `n` nodes ahead finds the end during the same walk, since the gap tells you how far back the target is.
+
+## Optimal
+
+Move `fast` `n` nodes ahead of `slow`, then move both together until `fast` is on the last node; `slow` is then just before the node to remove.
+
+1. Put a `dummy` in front of the head and start `fast` and `slow` on it.
+2. Move `fast` forward `n` times.
+3. Move both forward one node at a time until `fast` is on the last node.
+4. Link `slow` past the next node, and return `dummy.next`.
+
+```python
+class Solution:
+    def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        fast = slow = dummy
+        for _ in range(n):
+            fast = fast.next              # open a gap of n nodes
+        while fast.next:
+            fast = fast.next
+            slow = slow.next
+        slow.next = slow.next.next        # slow is just before the n-th node from the end
+        return dummy.next
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`, `n = 2`; after the gap opens, `slow` is on `dummy` and `fast` on node 2:
+
+| slow | fast |
+|---|---|
+| node 1 | node 3 |
+| node 2 | node 4 |
+| node 3 | node 5 |
+
+Node 5 has no next, so the loop stops with `slow` on node 3, and node 4 is unlinked: `1 → 2 → 3 → 5`. When `n` equals the length, `fast` is already on the last node after the gap, `slow` stays on `dummy`, and the head is the node removed.
+
+**Complexity:** O(L) time, one walk for a list of L nodes. O(1) extra space.

@@ -1,0 +1,98 @@
+---
+problem: sort-colors
+hook: "Reds swap forward, blues swap back, whites end up between."
+entry: sortColors
+harness: function
+returns: inplace:0
+# No large: the counting Brute force is O(n) like the Optimal, so no input separates them, and returns inplace:0
+# would need the whole sorted list written out here.
+cases:
+  - args: [[2, 0, 1, 0]]
+    expect: [0, 0, 1, 2]
+  - args: [[1]]
+    expect: [1]
+  - args: [[2, 2, 2]]
+    expect: [2, 2, 2]
+  - args: [[0, 1, 2]]
+    expect: [0, 1, 2]
+  - args: [[2, 1, 0, 2, 1, 0]]
+    expect: [0, 0, 1, 1, 2, 2]
+  - args: [[1, 2, 1, 0, 1]]
+    expect: [0, 1, 1, 1, 2]
+---
+
+## Intuition
+
+Sort a pile of red, white and blue socks into a row without a second row to help. Reds get pushed to the front, blues get pushed to the back, and whites end up in between. You go along the row once: a red swaps into the end of the red section at the front, a blue swaps into the start of the blue section at the back, and a white is left where it is for now. The unsorted part in the middle shrinks with every sock, and when it is gone the row is sorted.
+
+## Brute force
+
+Count how many 0s, 1s and 2s there are, then overwrite the list with that many of each.
+
+1. Count each color in `count`.
+2. Walk `color` from 0 to 2.
+3. Write `count[color]` copies of `color` from index `i` onward, moving `i` along.
+
+```python
+class Solution:
+    def sortColors(self, nums: List[int]) -> None:
+        count = [0, 0, 0]
+        for x in nums:
+            count[x] += 1
+        i = 0
+        for color in range(3):
+            for _ in range(count[color]):
+                nums[i] = color
+                i += 1
+```
+
+Trace for `nums = [2, 0, 1, 0]`, so `count = [2, 1, 1]`:
+
+| color | count[color] | i afterwards | nums afterwards |
+|---|---|---|---|
+| 0 | 2 | 2 | `[0, 0, 1, 0]` |
+| 1 | 1 | 3 | `[0, 0, 1, 0]` |
+| 2 | 1 | 4 | `[0, 0, 1, 2]` |
+
+**Complexity:** O(n) time: one pass to count and one pass to overwrite. O(1) extra space for the three counts.
+
+**What's wasted:** the list is read twice, once just to count and once to overwrite, because the counts aren't known until the end of the first pass. Swapping each value into its section as soon as it is read sorts the list in a single pass.
+
+## Optimal
+
+Keep three sections, 0s before `low`, 1s from `low` up to `mid`, 2s after `high`, and shrink the unknown part between `mid` and `high` one value at a time (the Dutch national flag method).
+
+1. Start `low` and `mid` at 0 and `high` at the last index.
+2. If `nums[mid]` is 0, swap it to `low` and move `low` and `mid` on.
+3. If it is 1, just move `mid` on.
+4. If it is 2, swap it to `high` and move `high` back, leaving `mid` to check the value that came in.
+5. Stop when `mid` passes `high`.
+
+```python
+class Solution:
+    def sortColors(self, nums: List[int]) -> None:
+        low, mid, high = 0, 0, len(nums) - 1
+        while mid <= high:
+            if nums[mid] == 0:
+                nums[low], nums[mid] = nums[mid], nums[low]
+                low += 1
+                mid += 1
+            elif nums[mid] == 1:
+                mid += 1
+            else:
+                nums[mid], nums[high] = nums[high], nums[mid]
+                high -= 1             # the value swapped in from high is still unchecked
+```
+
+Trace for `nums = [2, 0, 1, 0]`, one row per loop:
+
+| nums[mid] | low | mid | high | nums afterwards |
+|---|---|---|---|---|
+| 2 | 0 | 0 | 2 | `[0, 0, 1, 2]` |
+| 0 | 1 | 1 | 2 | `[0, 0, 1, 2]` |
+| 0 | 2 | 2 | 2 | `[0, 0, 1, 2]` |
+| 1 | 2 | 3 | 2 | `[0, 0, 1, 2]` |
+
+The first column is the value read; the next three are the indices after the move. On the first row the 2 swaps with the 0 at `high`, and `mid` stays put to look at that 0 next.
+
+**Complexity:** O(n) time: every loop either moves `mid` forward or `high` back, so there are at most n loops. O(1) extra space.

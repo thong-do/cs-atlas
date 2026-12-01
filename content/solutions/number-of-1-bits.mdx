@@ -1,0 +1,87 @@
+---
+problem: number-of-1-bits
+hook: "Knock out the lowest 1 each round; count rounds until zero."
+entry: hammingWeight
+harness: function
+cases:
+  - args: [11]
+    expect: 3
+  - args: [128]
+    expect: 1
+  - args: [1]
+    expect: 1
+  - args: [12]
+    expect: 2
+  - args: [2147483647]
+    expect: 31
+  - args: [2147483645]
+    expect: 30
+  # The original version of this problem passed a 32-bit unsigned value, so bit 31 could be set.
+  - args: [4294967293]
+    expect: 31
+---
+
+## Intuition
+
+Think of a row of 32 windows on a building at night, some lit and some dark, and you want to know how many are lit. You could walk past every window and look. But there is a switch that always turns off the lowest lit window and nothing else. Press it until the whole row is dark, counting the presses, and you have the number of lit windows without ever looking at a dark one.
+
+## Brute force
+
+Look at each of the 32 bit positions in turn and count the ones that are 1.
+
+1. For each position `i` from 0 to 31, shift `n` right by `i`.
+2. Look at the last bit of the result.
+3. Add one to `count` when that bit is 1.
+
+```python
+class Solution:
+    def hammingWeight(self, n: int) -> int:
+        count = 0
+        for i in range(32):
+            if (n >> i) & 1:
+                count += 1
+        return count
+```
+
+Trace for `n = 12`, which is `1100` in binary:
+
+| i | (n >> i) & 1 | count |
+|---|---|---|
+| 0 | 0 | 0 |
+| 1 | 0 | 0 |
+| 2 | 1 | 1 |
+| 3 | 1 | 2 |
+| 4 to 31 | 0 | 2 |
+
+**Complexity:** O(1) time: exactly 32 checks, whatever `n` is. O(1) extra space.
+
+**What's wasted:** most of the 32 checks land on 0 bits. For `n = 12`, thirty of them find nothing to count. Jumping straight from one 1 bit to the next would skip them.
+
+## Optimal
+
+Clear the lowest 1 bit with `n & (n - 1)` until `n` is 0, counting how many times that takes.
+
+1. Start with `count` at 0.
+2. While `n` is not 0, replace `n` with `n & (n - 1)`, which clears its lowest 1 bit.
+3. Add one to `count` each time.
+
+```python
+class Solution:
+    def hammingWeight(self, n: int) -> int:
+        count = 0
+        while n:
+            n &= n - 1              # subtracting 1 flips the lowest 1 and the 0s below it
+            count += 1
+        return count
+```
+
+Trace for `n = 12`:
+
+| n | n - 1 | n & (n - 1) | count |
+|---|---|---|---|
+| `1100` | `1011` | `1000` | 1 |
+| `1000` | `0111` | `0000` | 2 |
+
+Two rounds for two 1 bits; the 0 bits are never visited.
+
+**Complexity:** O(k) time, where k is the number of 1 bits, so at most 32 rounds. O(1) extra space.

@@ -1,0 +1,121 @@
+---
+problem: single-number
+hook: "Every pair flips its switches twice; only the loner's stay on."
+entry: singleNumber
+harness: function
+cases:
+  - args: [[2, 3, 2]]
+    expect: 3
+  - args: [[4, 1, 2, 1, 2]]
+    expect: 4
+  - args: [[1]]
+    expect: 1
+  - args: [[7, 7, -3]]
+    expect: -3
+  - args: [[6, 0, 6]]
+    expect: 0
+  - args: [[5, -5, 5]]
+    expect: -5
+large:
+  args: "[list(range(14999)) + [-1] + list(range(14999))]"
+  expect: -1
+---
+
+## Intuition
+
+Picture a panel of light switches, all off, one for each binary digit. Each number in the list walks up and flips the switches where it has a 1. A number that comes twice flips the same switches twice, so it leaves them exactly as it found them. When everyone has had a turn, the switches still on spell out the one number that came alone.
+
+## Brute force
+
+For each value, look through the rest of the list for a partner, and return the first value that has none.
+
+1. Pick each position `i` in turn.
+2. Scan every other position `j` for a value equal to `nums[i]`.
+3. If no `j` matches, `nums[i]` is the lone value: return it.
+
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> int:
+        n = len(nums)
+        for i in range(n):
+            has_partner = False
+            for j in range(n):
+                if j != i and nums[j] == nums[i]:
+                    has_partner = True
+                    break
+            if not has_partner:
+                return nums[i]
+        return 0
+```
+
+Trace for `nums = [2, 3, 2]`:
+
+| i | nums[i] | partner found at j | has_partner |
+|---|---|---|---|
+| 0 | 2 | 2 | yes |
+| 1 | 3 | none | no, return 3 |
+
+**Complexity:** O(n²) time, because each position can scan all n others before the lone value is reached. O(1) extra space.
+
+**What's wasted:** every partner search is a fresh scan of the whole list, and each pair is found twice, once from each side. Remembering the values already met would turn each search into one lookup.
+
+## Better
+
+Keep a set of the values still waiting for a partner: add a value the first time, remove it the second time.
+
+1. Start with an empty set, `unpaired`.
+2. For each value `x`, remove it from `unpaired` if it is there, otherwise add it.
+3. At the end only the lone value is left in `unpaired`: return it.
+
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> int:
+        unpaired = set()
+        for x in nums:
+            if x in unpaired:
+                unpaired.remove(x)      # its partner has arrived
+            else:
+                unpaired.add(x)
+        return unpaired.pop()
+```
+
+Trace for `nums = [2, 3, 2]`:
+
+| x | x in unpaired? | unpaired afterwards |
+|---|---|---|
+| 2 | no, add | `{2}` |
+| 3 | no, add | `{2, 3}` |
+| 2 | yes, remove | `{3}` |
+
+**Complexity:** O(n) time on average: one set lookup and one insert or remove per value. O(n) extra space, since up to about n/2 values can be waiting at once.
+
+**What's wasted:** the set stores each waiting value in full only so it can be deleted when the partner arrives. XOR does the same add-then-cancel inside a single integer, with nothing stored.
+
+## Optimal
+
+XOR all the values together: equal values cancel to 0, so only the lone value survives.
+
+1. Start with `result` set to 0.
+2. XOR each value `x` into `result`.
+3. Return `result`.
+
+```python
+class Solution:
+    def singleNumber(self, nums: List[int]) -> int:
+        result = 0
+        for x in nums:
+            result ^= x             # x ^ x == 0, so pairs cancel in any order
+        return result
+```
+
+Trace for `nums = [2, 3, 2]`:
+
+| x | x in binary | result | result in binary |
+|---|---|---|---|
+| 2 | `010` | 2 | `010` |
+| 3 | `011` | 1 | `001` |
+| 2 | `010` | 3 | `011` |
+
+The second 2 switches off the bit the first 2 switched on, and `result` ends as 3.
+
+**Complexity:** O(n) time: one XOR per value. O(1) extra space.

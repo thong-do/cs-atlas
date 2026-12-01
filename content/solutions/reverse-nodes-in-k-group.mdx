@@ -1,0 +1,108 @@
+---
+problem: reverse-nodes-in-k-group
+hook: "Count k cars ahead first; only a full group gets turned."
+entry: reverseKGroup
+harness: function
+args: [listnode, plain]
+returns: listnode
+cases:
+  - args: [[1, 2, 3, 4, 5], 2]
+    expect: [2, 1, 4, 3, 5]
+  - args: [[1, 2, 3, 4, 5], 3]
+    expect: [3, 2, 1, 4, 5]
+  - args: [[1, 2, 3], 1]
+    expect: [1, 2, 3]
+  - args: [[1, 2, 3, 4], 4]
+    expect: [4, 3, 2, 1]
+  - args: [[1], 1]
+    expect: [1]
+  - args: [[0, 0, -7, 9, 9, -7], 3]
+    expect: [-7, 0, 0, -7, 9, 9]
+# No large: both approaches take O(n) time; they differ only in extra space, which the checker does not measure.
+---
+
+## Intuition
+
+A train is split into groups of k cars from the front, and each full group must be turned to face the other way, while a short group left at the end stays as it is. Before turning a group, count k cars ahead to make sure it is full. Then turn it the way you'd turn a whole train, hooking each car to the one behind it. Finally couple the turned group back in: the car in front of the group now leads to the group's old last car, and the group's old first car, now at its back, leads on to the rest of the train.
+
+## Brute force
+
+Put the nodes in a Python list, reverse each full block of `k` in that list, and relink the nodes in their new order.
+
+1. Walk the list, putting every node in `nodes`.
+2. For each `start` that begins a full block of `k`, reverse `nodes[start:start + k]`.
+3. Link the nodes in list order behind a `dummy`, end with `None`, and return `dummy.next`.
+
+```python
+class Solution:
+    def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        nodes = []
+        curr = head
+        while curr:
+            nodes.append(curr)
+            curr = curr.next
+        for start in range(0, len(nodes) - k + 1, k):   # full blocks only
+            nodes[start:start + k] = nodes[start:start + k][::-1]
+        dummy = tail = ListNode()
+        for node in nodes:
+            tail.next = node
+            tail = node
+        tail.next = None
+        return dummy.next
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`, `k = 2`:
+
+| start | nodes afterwards |
+|---|---|
+| 0 | 2, 1, 3, 4, 5 |
+| 2 | 2, 1, 4, 3, 5 |
+
+Node 5 is a block of one, so it is left alone, and relinking gives `2 → 1 → 4 → 3 → 5`.
+
+**Complexity:** O(n) time: one walk, each node moved in one block reversal, one relinking pass. O(n) extra space for `nodes` and the block copies.
+
+**What's wasted:** `nodes` holds every node only so each block can be reversed by position. A block can be reversed in place with the usual `prev` and `curr` walk, as long as you remember the node before it and the node after it.
+
+## Optimal
+
+Walk the list group by group: check that `k` nodes remain, reverse them in place, and splice the reversed group between `group_prev` and `group_next`.
+
+1. Start `group_prev` on a `dummy`; step `kth` ahead `k` nodes, returning `dummy.next` if the list ends first.
+2. Save `group_next`, the node after `kth`.
+3. Reverse the group, starting `prev` at `group_next` so its new tail links on.
+4. Link `group_prev` to `kth`, then move `group_prev` to the group's old first node, now its last.
+
+```python
+class Solution:
+    def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+        dummy = ListNode(0, head)
+        group_prev = dummy
+        while True:
+            kth = group_prev
+            for _ in range(k):            # is there a full group?
+                kth = kth.next
+                if not kth:
+                    return dummy.next
+            group_next = kth.next
+            prev, curr = group_next, group_prev.next
+            while curr is not group_next: # reverse the group in place
+                next_node = curr.next
+                curr.next = prev
+                prev = curr
+                curr = next_node
+            first = group_prev.next       # the old first node is now the group's last
+            group_prev.next = kth
+            group_prev = first
+```
+
+Trace for `1 → 2 → 3 → 4 → 5`, `k = 2`:
+
+| group_prev | kth | group_next | list afterwards |
+|---|---|---|---|
+| `dummy` | 2 | 3 | 2 → 1 → 3 → 4 → 5 |
+| 1 | 4 | 5 | 2 → 1 → 4 → 3 → 5 |
+
+On the third pass `group_prev` is node 3, and stepping `k` ahead runs off the end after node 5, so the short group stays and `2 → 1 → 4 → 3 → 5` is returned.
+
+**Complexity:** O(n) time: each node is stepped over once by the `kth` check and once by the reversal. O(1) extra space.

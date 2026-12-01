@@ -1,0 +1,141 @@
+---
+problem: longest-increasing-subsequence
+hook: "Lower the first tail that's too high; append only past the top."
+entry: lengthOfLIS
+harness: function
+cases:
+  - args: [[10, 9, 2, 5, 3, 7, 101, 18]]
+    expect: 4
+  - args: [[0, 1, 0, 3, 2, 3]]
+    expect: 4
+  - args: [[7, 7, 7, 7]]
+    expect: 1
+  - args: [[5]]
+    expect: 1
+  - args: [[4, 5, 1, 2, 3]]
+    expect: 3
+  - args: [[-2, -1, -3]]
+    expect: 2
+  - args: [[3, 2, 1]]
+    expect: 1
+  - args: [[1, 3, 6, 7, 9, 4, 10, 5, 6]]
+    expect: 6
+large:
+  args: "[[(i * 7919) % 20001 - 10000 for i in range(2500)]]"
+  expect: 56
+---
+
+## Intuition
+
+Imagine dealing the numbers out one at a time and building rising chains. For each possible chain length you only care about one thing: the smallest number a chain of that length can end on, because a lower last number leaves more room for what comes next. So keep a row of these lowest endings. Each new number either sits past the end of the row, making a longer chain than any so far, or it replaces the first ending that is not below it, giving that length a lower ending. The length of the row is the answer.
+
+## Brute force
+
+Decide for every number whether to take it or skip it, taking it only if it is bigger than the last number taken, and keep the longest result.
+
+1. `longest(i, prev)` is the best length from `nums[i:]` when the last number taken sits at index `prev` (-1 for none).
+2. Skipping `nums[i]` gives `longest(i + 1, prev)`.
+3. If `nums[i]` is bigger than `nums[prev]`, taking it gives `1 + longest(i + 1, i)`.
+4. Return the larger, starting from `longest(0, -1)`.
+
+```python
+class Solution:
+    def lengthOfLIS(self, nums: List[int]) -> int:
+        def longest(i: int, prev: int) -> int:   # prev: index of the last number taken, or -1
+            if i == len(nums):
+                return 0
+            best = longest(i + 1, prev)                    # skip nums[i]
+            if prev == -1 or nums[prev] < nums[i]:
+                best = max(best, 1 + longest(i + 1, i))    # take nums[i]
+            return best
+
+        return longest(0, -1)
+```
+
+Trace for `nums = [1, 2, 3, 4]`, counting the calls that reach the end, `i = 4`:
+
+| i | prev | times called |
+|---|---|---|
+| 4 | -1 | 1 |
+| 4 | 0 | 1 |
+| 4 | 1 | 2 |
+| 4 | 2 | 4 |
+| 4 | 3 | 8 |
+
+The answer is 4. There are 31 calls but only 15 different `(i, prev)` pairs, and the call count doubles with each extra number: 20 rising numbers take 2,097,151 calls.
+
+**Complexity:** O(2ⁿ) time, since on a rising input every number is both taken and skipped. O(n) stack space for one frame per index.
+
+**What's wasted:** `longest(4, 3)` asks "the last taken number is the 4, what comes after?" eight times, once for each way of choosing among the earlier numbers. What matters is only where a chain ends, so one answer per ending index is enough.
+
+## Better
+
+For each index `i`, compute `dp[i]`, the longest rising subsequence that ends exactly at `nums[i]`, from the earlier entries.
+
+1. Start every `dp[i]` at 1: the number on its own.
+2. For each earlier `j` with `nums[j] < nums[i]`, the chain ending at `j` can be extended: `dp[j] + 1`.
+3. Keep the largest such value in `dp[i]`.
+4. Return the largest `dp[i]`, since the best chain can end anywhere.
+
+```python
+class Solution:
+    def lengthOfLIS(self, nums: List[int]) -> int:
+        dp = [1] * len(nums)             # dp[i]: longest rising subsequence ending at nums[i]
+        for i in range(len(nums)):
+            for j in range(i):
+                if nums[j] < nums[i] and dp[j] + 1 > dp[i]:
+                    dp[i] = dp[j] + 1
+        return max(dp)
+```
+
+Trace for `nums = [4, 5, 1, 2, 3]`:
+
+| i | nums[i] | best j | dp[i] |
+|---|---|---|---|
+| 0 | 4 | – | 1 |
+| 1 | 5 | 0 | 2 |
+| 2 | 1 | – | 1 |
+| 3 | 2 | 2 | 2 |
+| 4 | 3 | 3 | 3 |
+
+The answer is `max(dp) = 3`, from `1, 2, 3`.
+
+**Complexity:** O(n²) time: each index scans every earlier index. O(n) space for `dp`.
+
+**What's wasted:** at `i = 4`, the scan looks at all four earlier numbers, including the 4 and 5, which are too big to precede the 3. For each chain length only the lowest ending matters, and those lowest endings form a sorted row that binary search can probe.
+
+## Optimal
+
+Keep `tails`, where `tails[k]` is the smallest number that ends any rising subsequence of length `k + 1`, and update it with binary search.
+
+1. Start with an empty `tails`.
+2. For each `x`, find `k`, the first position in `tails` whose value is at least `x` (`bisect_left`).
+3. If `k` is past the end, append `x`: a longer chain exists now.
+4. Otherwise set `tails[k] = x`: length `k + 1` now has a lower ending. Return `len(tails)`.
+
+```python
+class Solution:
+    def lengthOfLIS(self, nums: List[int]) -> int:
+        tails = []                       # tails[k]: lowest ending of a rising subsequence of length k + 1
+        for x in nums:
+            k = bisect_left(tails, x)
+            if k == len(tails):
+                tails.append(x)
+            else:
+                tails[k] = x
+        return len(tails)
+```
+
+Trace for `nums = [4, 5, 1, 2, 3]`:
+
+| x | k | tails afterwards |
+|---|---|---|
+| 4 | 0 | `[4]` |
+| 5 | 1 | `[4, 5]` |
+| 1 | 0 | `[1, 5]` |
+| 2 | 1 | `[1, 2]` |
+| 3 | 2 | `[1, 2, 3]` |
+
+The answer is 3. After the 1 arrives, `[1, 5]` is not a real subsequence (the 1 comes after the 5), but each entry is a true lowest ending for its length, which is all the count needs. `bisect_left` makes a repeated value replace its equal, so `[7, 7, 7, 7]` stays at length 1.
+
+**Complexity:** O(n log n) time: one binary search per number over a row of at most n entries. O(n) space for `tails`.

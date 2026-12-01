@@ -1,0 +1,92 @@
+---
+problem: k-closest-points-to-origin
+hook: "Bouncer by distance: over k guests, throw out the farthest."
+entry: kClosest
+harness: function
+compare: unordered
+cases:
+  - args: [[[3, 3], [1, 2], [-2, 0], [0, 4]], 2]
+    expect: [[1, 2], [-2, 0]]
+  - args: [[[5, -5]], 1]
+    expect: [[5, -5]]
+  - args: [[[1, 1], [-3, 0], [2, -2]], 3]
+    expect: [[1, 1], [-3, 0], [2, -2]]
+  - args: [[[-1, -1], [4, 0], [0, -2]], 1]
+    expect: [[-1, -1]]
+  - args: [[[0, 0], [2, 0], [10, 10], [-1, 0]], 2]
+    expect: [[0, 0], [-1, 0]]
+  - args: [[[3, 0], [2, 2]], 1]
+    expect: [[2, 2]]
+# Brute force passes large (check-solutions.py prints a WARN): LeetCode allows at most 10,000 points, and Python
+# sorts 10,000 of them in about 2 ms at C speed; both it and the heap finish in milliseconds at any k. No legal
+# input separates them; the heap's gain is O(k) memory instead of O(n). large still catches an Optimal that rescans the
+# points in a Python loop for each new one.
+large:
+  args: "[[[x, -x] for x in range(10000, 0, -1)], 2]"
+  expect: [[1, -1], [2, -2]]
+---
+
+## Intuition
+
+Think of a bouncer at a small club with room for k guests, ranking people by how far they live from the club. Guests arrive one at a time and each gets let in. Whenever the room holds k + 1 people, the bouncer throws out whoever lives farthest away. Once everyone has arrived, the k people left inside are the k closest. The bouncer only needs to know who is farthest at any moment, which a max-heap keeps on top.
+
+## Brute force
+
+Sort all the points by their squared distance from the origin and take the first `k`.
+
+1. Use `x * x + y * y` as each point's distance; the square root wouldn't change the order.
+2. Sort `points` by that distance.
+3. Return the first `k` points.
+
+```python
+class Solution:
+    def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
+        return sorted(points, key=lambda p: p[0] * p[0] + p[1] * p[1])[:k]
+```
+
+Trace for `points = [[3, 3], [1, 2], [-2, 0], [0, 4]]`, `k = 2`:
+
+| point | x² + y² | sorted position |
+|---|---|---|
+| `[3, 3]` | 18 | 3 |
+| `[1, 2]` | 5 | 1 |
+| `[-2, 0]` | 4 | 0 |
+| `[0, 4]` | 16 | 2 |
+
+The first two positions give `[[-2, 0], [1, 2]]`.
+
+**Complexity:** O(n log n) time for the sort of n points. O(n) extra space for the sorted copy.
+
+**What's wasted:** the sort puts every point in order, including the order of the n − k points that won't be returned. All we need is to keep the k closest and know which of them is the farthest, so a better one can replace it.
+
+## Optimal
+
+Keep the `k` closest points so far in a max-heap by distance, and drop the farthest whenever it holds `k + 1`.
+
+1. Push each point onto `heap` keyed by its negated squared distance, so the farthest is on top.
+2. If `heap` holds more than `k` points, pop the top, which is the farthest.
+3. Return the points left in `heap`.
+
+```python
+class Solution:
+    def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
+        heap = []                     # the k closest so far; the farthest of them on top
+        for x, y in points:
+            heappush(heap, (-(x * x + y * y), x, y))
+            if len(heap) > k:
+                heappop(heap)         # throw out the farthest of the k + 1
+        return [[x, y] for _, x, y in heap]
+```
+
+Trace for `points = [[3, 3], [1, 2], [-2, 0], [0, 4]]`, `k = 2`:
+
+| (x, y) | popped | heap afterwards |
+|---|---|---|
+| (3, 3) | | `[(-18, 3, 3)]` |
+| (1, 2) | | `[(-18, 3, 3), (-5, 1, 2)]` |
+| (-2, 0) | `(-18, 3, 3)` | `[(-5, 1, 2), (-4, -2, 0)]` |
+| (0, 4) | `(-16, 0, 4)` | `[(-5, 1, 2), (-4, -2, 0)]` |
+
+`(0, 4)` is pushed and popped straight back off, since it is farther than both points inside. The answer is `[[1, 2], [-2, 0]]`, in any order.
+
+**Complexity:** O(n log k) time: one push and at most one pop per point on a heap of at most k + 1 entries. O(k) extra space for `heap`.

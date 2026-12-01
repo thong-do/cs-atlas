@@ -1,0 +1,95 @@
+---
+problem: min-cost-climbing-stairs
+hook: "Arrive the cheaper way: from one stair below or two, toll included."
+entry: minCostClimbingStairs
+harness: function
+cases:
+  - args: [[10, 15, 20]]
+    expect: 15
+  - args: [[1, 100, 1, 1, 1, 100, 1, 1, 100, 1]]
+    expect: 6
+  - args: [[1, 100, 1, 1, 1]]
+    expect: 3
+  - args: [[5, 5]]
+    expect: 5
+  - args: [[9, 3]]
+    expect: 3
+  - args: [[0, 0, 0]]
+    expect: 0
+# Brute force fails large on the recursion limit (1,000 stairs means about 1,000 nested calls) before its
+# exponential time shows; at 40 stairs it already times out.
+large:
+  args: "[[(i * 37) % 1000 for i in range(1000)]]"
+  expect: 241166
+---
+
+## Intuition
+
+Think of a staircase with a toll booth on every stair: you pay a stair's toll when you step off it, going up one or two stairs. You may start on either of the first two stairs for free. To know the cheapest way to stand on any stair, you only need two numbers: the cheapest way to stand on the stair below, plus its toll, and the cheapest way to stand two below, plus that toll. Take the smaller, write it on the stair, and climb on until you reach the landing above the last stair.
+
+## Brute force
+
+Let `cheapest(i)` be the least you can pay to stand on stair `i`, and compute it straight from that rule with recursion.
+
+1. Stairs 0 and 1 are free starting points, so `cheapest` is 0 there.
+2. Otherwise compare arriving from `i - 1` (paying `cost[i - 1]`) with arriving from `i - 2` (paying `cost[i - 2]`).
+3. The top is the landing just past the last stair, so return `cheapest(len(cost))`.
+
+```python
+class Solution:
+    def minCostClimbingStairs(self, cost: List[int]) -> int:
+        def cheapest(i: int) -> int:     # least total toll to stand on stair i
+            if i <= 1:
+                return 0
+            return min(cheapest(i - 1) + cost[i - 1], cheapest(i - 2) + cost[i - 2])
+
+        return cheapest(len(cost))
+```
+
+Trace for `cost = [1, 100, 1, 1, 1]`, so the top is stair 5:
+
+| i | cheapest(i) | times called |
+|---|---|---|
+| 5 | 3 | 1 |
+| 4 | 2 | 1 |
+| 3 | 2 | 2 |
+| 2 | 1 | 3 |
+| 1 | 0 | 5 |
+| 0 | 0 | 3 |
+
+15 calls to answer 3, and stair 2 alone is worked out three times.
+
+**Complexity:** O(φⁿ) time for n stairs, where φ ≈ 1.618: each call makes two more, as in Fibonacci. O(n) stack space for the chain `n`, `n - 1`, …, 1.
+
+**What's wasted:** `cheapest(i)` is the same number every time, yet it is recomputed in each branch that reaches stair `i`. Working upwards from stair 2, each stair needs computing once, and only from the two answers just below it.
+
+## Optimal
+
+Walk up the stairs once, keeping only the cheapest cost to stand on the last two stairs, `a` and `b`.
+
+1. Start with `a` and `b` at 0: standing on stair 0 or stair 1 is free.
+2. For each stair `i` from 2 up to the top, compare `b + cost[i - 1]` with `a + cost[i - 2]`.
+3. Shift along: `a` takes the old `b`, and `b` takes the smaller of the two.
+4. When `i` reaches `len(cost)`, the top, return `b`.
+
+```python
+class Solution:
+    def minCostClimbingStairs(self, cost: List[int]) -> int:
+        a, b = 0, 0                  # cheapest to stand on stair i - 2 and stair i - 1
+        for i in range(2, len(cost) + 1):
+            a, b = b, min(b + cost[i - 1], a + cost[i - 2])
+        return b
+```
+
+Trace for `cost = [1, 100, 1, 1, 1]`:
+
+| i | b + cost[i - 1] | a + cost[i - 2] | a | b |
+|---|---|---|---|---|
+| 2 | 100 | 1 | 0 | 1 |
+| 3 | 2 | 100 | 1 | 2 |
+| 4 | 3 | 2 | 2 | 2 |
+| 5 | 3 | 3 | 2 | 3 |
+
+The `a` and `b` columns show the values after the update. The answer is `b = 3`: start on stair 0, pay 1 to jump to stair 2, pay 1 to jump to stair 4, and pay 1 to step onto the top.
+
+**Complexity:** O(n) time, one comparison per stair. O(1) space.

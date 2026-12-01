@@ -1,0 +1,96 @@
+---
+problem: house-robber
+hook: "At each door: pass it, or take it and skip next door."
+entry: rob
+harness: function
+cases:
+  - args: [[1, 2, 3, 1]]
+    expect: 4
+  - args: [[2, 7, 9, 3, 1]]
+    expect: 12
+  - args: [[2, 1, 1, 2]]
+    expect: 4
+  - args: [[5]]
+    expect: 5
+  - args: [[1, 3]]
+    expect: 3
+  - args: [[0, 0, 0]]
+    expect: 0
+  - args: [[4, 1, 2, 7, 5, 3, 1]]
+    expect: 14
+large:
+  args: "[[(i * 53) % 401 for i in range(100)]]"
+  expect: 10998
+---
+
+## Intuition
+
+Walk down the street with a notepad. At each house you write down the most you could have collected so far. That number is the better of two options: walk past this house and keep the total from the previous house, or rob it and add its cash to the total from two houses back, since the house just before must then have been skipped. The last number on the pad is the answer.
+
+## Brute force
+
+Let `best(i)` be the most money from houses `i` onward, and try both choices at every house with recursion.
+
+1. Past the last house there is nothing left: `best` is 0.
+2. Skip house `i`, and take `best(i + 1)`.
+3. Or rob it, and take `nums[i] + best(i + 2)`, since house `i + 1` is then off limits.
+4. Return the larger of the two, starting from `best(0)`.
+
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        def best(i: int) -> int:     # most money from houses i, i + 1, ...
+            if i >= len(nums):
+                return 0
+            return max(best(i + 1), nums[i] + best(i + 2))
+
+        return best(0)
+```
+
+Trace for `nums = [2, 1, 1, 2]`:
+
+| i | best(i) | times called |
+|---|---|---|
+| 0 | 4 | 1 |
+| 1 | 3 | 1 |
+| 2 | 2 | 2 |
+| 3 | 2 | 3 |
+| 4 | 0 | 5 |
+| 5 | 0 | 3 |
+
+15 calls for four houses; the count grows like Fibonacci numbers, so 100 houses is far out of reach.
+
+**Complexity:** O(φⁿ) time, where φ ≈ 1.618, since each call makes two more. O(n) stack space for the chain `best(0)`, `best(1)`, …, `best(n)`.
+
+**What's wasted:** `best(i)` depends only on `i`, yet it is recomputed in every branch that reaches house `i`. Computed in order, each house needs only the best totals one and two houses away.
+
+## Optimal
+
+Walk the houses once, keeping the best total up to the previous house, `prev1`, and up to the house before that, `prev2`.
+
+1. Start with `prev2` and `prev1` at 0: no houses, no money.
+2. For each house's cash `x`, robbing it gives `prev2 + x`; skipping it keeps `prev1`.
+3. Shift along: `prev2` takes the old `prev1`, and `prev1` takes the larger option.
+4. Return `prev1`.
+
+```python
+class Solution:
+    def rob(self, nums: List[int]) -> int:
+        prev2 = prev1 = 0            # best total up to two houses back, and one house back
+        for x in nums:
+            prev2, prev1 = prev1, max(prev1, prev2 + x)
+        return prev1
+```
+
+Trace for `nums = [2, 1, 1, 2]`:
+
+| x | prev2 + x | prev2 | prev1 |
+|---|---|---|---|
+| 2 | 2 | 0 | 2 |
+| 1 | 1 | 2 | 2 |
+| 1 | 3 | 2 | 3 |
+| 2 | 4 | 3 | 4 |
+
+`prev2 + x` uses the values before the update; `prev2` and `prev1` are shown after it. The answer is 4, from the first and last houses: skipping two houses in a row is sometimes best, which is why "every other house" fails here.
+
+**Complexity:** O(n) time, one step per house. O(1) space.

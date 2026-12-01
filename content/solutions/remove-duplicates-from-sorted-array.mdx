@@ -1,0 +1,98 @@
+---
+problem: remove-duplicates-from-sorted-array
+hook: "Write only when the value differs from the last one kept."
+entry: removeDuplicates
+harness: custom
+# custom, not function: LeetCode checks both the returned k and the first k values of nums, and leaves the rest of
+# nums free, so neither `returns: plain` (k only) nor `inplace:0` (the whole list) checks exactly that.
+check: |
+  def run(Solution, case):
+      nums = list(case['nums'])
+      k = Solution().removeDuplicates(nums)
+      assert k == len(case['expect']), f"expected k = {len(case['expect'])}, got {k}"
+      assert nums[:k] == case['expect'], f"expected nums[:k] = {case['expect']}, got {nums[:k]}"
+cases:
+  - nums: [1, 1, 2, 3, 3]
+    expect: [1, 2, 3]
+  - nums: [7]
+    expect: [7]
+  - nums: [4, 4, 4, 4]
+    expect: [4]
+  - nums: [-3, -1, 0, 2]
+    expect: [-3, -1, 0, 2]
+  - nums: [-2, -2, 0, 0, 0, 5, 9, 9]
+    expect: [-2, 0, 5, 9]
+---
+
+## Intuition
+
+Picture a sorted stack of photos with some repeats, and a clean album you fill from the front. Because the stack is sorted, repeats sit together, so you only ever need to compare a photo with the last one you put in the album. If it matches, skip it; if it's new, put it in the next free slot. The album lives in the same row of slots as the stack, which is safe because you never write ahead of the photo you are reading.
+
+## Brute force
+
+Walk the list and delete each value that equals the one before it, letting the rest slide left.
+
+1. Start `i` at the second position.
+2. If `nums[i]` equals `nums[i - 1]`, delete it; everything after it shifts one place left.
+3. Otherwise move `i` on by one.
+4. When `i` reaches the end, return the length of what is left.
+
+```python
+class Solution:
+    def removeDuplicates(self, nums: List[int]) -> int:
+        i = 1
+        while i < len(nums):
+            if nums[i] == nums[i - 1]:
+                del nums[i]           # everything after i shifts one place left
+            else:
+                i += 1
+        return len(nums)
+```
+
+Trace for `nums = [1, 1, 2, 3, 3]`:
+
+| i | nums[i - 1] | nums[i] | action | nums afterwards |
+|---|---|---|---|---|
+| 1 | 1 | 1 | delete | `[1, 2, 3, 3]` |
+| 1 | 1 | 2 | i + 1 | `[1, 2, 3, 3]` |
+| 2 | 2 | 3 | i + 1 | `[1, 2, 3, 3]` |
+| 3 | 3 | 3 | delete | `[1, 2, 3]` |
+
+The answer is 3.
+
+**Complexity:** O(n²) time in the worst case: each delete shifts every later value one place, and there can be about n deletes. O(1) extra space.
+
+**What's wasted:** a value after many repeats is shifted left once per delete before it, so it moves many times to reach its final slot. Writing each kept value straight into its final slot moves it only once.
+
+## Optimal
+
+Keep a write index, `slow`, just past the unique values kept so far, and let `fast` read every value; copy a value to `slow` only when it differs from the last one kept.
+
+1. Start `slow` at 1: the first value is always kept.
+2. Move `fast` from the second position to the end.
+3. If `nums[fast]` differs from `nums[slow - 1]`, the last kept value, write it at `slow` and move `slow` on.
+4. Return `slow`, the number of values kept.
+
+```python
+class Solution:
+    def removeDuplicates(self, nums: List[int]) -> int:
+        slow = 1                      # nums[:slow] holds the unique values kept so far
+        for fast in range(1, len(nums)):
+            if nums[fast] != nums[slow - 1]:
+                nums[slow] = nums[fast]
+                slow += 1
+        return slow
+```
+
+Trace for `nums = [1, 1, 2, 3, 3]`:
+
+| fast | nums[fast] | nums[slow - 1] | slow afterwards | nums afterwards |
+|---|---|---|---|---|
+| 1 | 1 | 1 | 1 | `[1, 1, 2, 3, 3]` |
+| 2 | 2 | 1 | 2 | `[1, 2, 2, 3, 3]` |
+| 3 | 3 | 2 | 3 | `[1, 2, 3, 3, 3]` |
+| 4 | 3 | 3 | 3 | `[1, 2, 3, 3, 3]` |
+
+The answer is 3, and `nums[:3]` is `[1, 2, 3]`. What's left after position 3 doesn't matter.
+
+**Complexity:** O(n) time: `fast` reads each value once and each kept value is written once. O(1) extra space.

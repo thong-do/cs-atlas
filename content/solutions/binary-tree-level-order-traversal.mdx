@@ -1,0 +1,109 @@
+---
+problem: binary-tree-level-order-traversal
+hook: "Serve the queue in rounds: everyone waiting now is one level."
+entry: levelOrder
+harness: function
+args: [treenode]
+cases:
+  - args: [[1, 2, 3, 4, null, 5, 6]]
+    expect: [[1], [2, 3], [4, 5, 6]]
+  - args: [[]]
+    expect: []
+  - args: [[1]]
+    expect: [[1]]
+  - args: [[1, 2, null, 3]]
+    expect: [[1], [2], [3]]
+  - args: [[5, -1, -1, 0, null, null, 7]]
+    expect: [[5], [-1, -1], [0, 7]]
+  - args: [[1, 2, 3, 4, 5, 6, 7]]
+    expect: [[1], [2, 3], [4, 5, 6, 7]]
+# No large: LeetCode allows at most 2,000 nodes, and the checker's default recursion limit keeps a test tree under
+# about 1,000 levels; the Brute force finishes the tallest such tree in about 0.04 s, so no input separates them.
+---
+
+## Intuition
+
+Think of a family reunion photo taken generation by generation. The grandparents line up first. Then everyone in the line steps forward one at a time, and as each person steps out, their children join the back of the line. When the last grandparent has stepped out, the line holds exactly the next generation, in left-to-right order. So if you count how many people are in the line before each round starts, you know exactly where one generation ends and the next begins.
+
+## Brute force
+
+For each depth 0, 1, 2, … in turn, walk the tree from the root and collect the values at exactly that depth, stopping at the first depth that has none.
+
+1. `collect(node, depth, level)` walks down `depth` steps and appends the values it reaches, left before right.
+2. For `depth` = 0, 1, 2, …, collect a fresh `level` from the root.
+3. Stop when `level` comes back empty; otherwise add it to `levels`.
+
+```python
+class Solution:
+    def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+        def collect(node: Optional[TreeNode], depth: int, level: List[int]) -> None:
+            if node is None:
+                return
+            if depth == 0:
+                level.append(node.val)
+                return
+            collect(node.left, depth - 1, level)
+            collect(node.right, depth - 1, level)
+
+        levels = []
+        depth = 0
+        while True:
+            level = []
+            collect(root, depth, level)
+            if not level:
+                return levels
+            levels.append(level)
+            depth += 1
+```
+
+Trace for the tree `[1, 2, 3, 4, null, 5, 6]`: 1 at the top, 2 and 3 below it, 4 under 2, and 5 and 6 under 3.
+
+| depth | level collected |
+|---|---|
+| 0 | `[1]` |
+| 1 | `[2, 3]` |
+| 2 | `[4, 5, 6]` |
+| 3 | `[]`, so stop |
+
+**Complexity:** O(n · h) time for n nodes and height h: the walk for each depth passes again through every level above it. That is O(n²) for a chain. O(h) stack space, plus the output.
+
+**What's wasted:** to reach depth 2, the walk goes through nodes 1, 2 and 3 again, though the walk for depth 1 had just visited them. If the nodes of one level are kept in a queue, the next level is simply their children, with no walk from the root.
+
+## Optimal
+
+Keep the current level's nodes in a queue; take out exactly as many nodes as the queue held when the round began, adding their children for the next round (breadth-first search by level).
+
+1. If the tree is empty, return `[]`; otherwise put `root` in `queue`.
+2. While `queue` isn't empty, note its length: that many nodes form this `level`.
+3. Pop that many nodes, add each value to `level`, and append each node's children to `queue`.
+4. Add `level` to `levels`.
+
+```python
+class Solution:
+    def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+        if root is None:
+            return []
+        levels = []
+        queue = deque([root])
+        while queue:
+            level = []
+            for _ in range(len(queue)):         # exactly the nodes of this level
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            levels.append(level)
+        return levels
+```
+
+Trace for the tree `[1, 2, 3, 4, null, 5, 6]`:
+
+| queue at start of round | level | queue afterwards |
+|---|---|---|
+| `[1]` | `[1]` | `[2, 3]` |
+| `[2, 3]` | `[2, 3]` | `[4, 5, 6]` |
+| `[4, 5, 6]` | `[4, 5, 6]` | `[]` |
+
+**Complexity:** O(n) time: each node enters and leaves the queue once. O(w) extra space for the queue, where w is the most nodes on one level (up to about n/2 in a full tree), plus the output.

@@ -1,0 +1,113 @@
+---
+problem: design-add-and-search-words-data-structure
+hook: "A dot is a fork in the road: try every branch."
+entry: WordDictionary
+harness: class
+cases:
+  - ops: [WordDictionary, addWord, addWord, search, search, search, search, search]
+    args: [[], ["bed"], ["mad"], [".ad"], ["b.."], ["..e"], ["m."], ["mad."]]
+    expect: [null, null, null, true, true, false, false, false]
+  - ops: [WordDictionary, search, search]
+    args: [[], ["a"], ["."]]
+    expect: [null, false, false]
+  - ops: [WordDictionary, addWord, search, search, search]
+    args: [[], ["a"], ["."], [".."], ["a"]]
+    expect: [null, null, true, false, true]
+  - ops: [WordDictionary, addWord, search, search, search, search]
+    args: [[], ["ab"], ["a"], ["a."], [".b"], ["."]]
+    expect: [null, null, false, true, true, false]
+  - ops: [WordDictionary, addWord, addWord, addWord, search, addWord, search, search, search, search]
+    args: [[], ["at"], ["an"], ["add"], [".at"], ["bat"], [".at"], ["an."], ["a.d"], ["b."]]
+    expect: [null, null, null, null, false, null, true, false, true, false]
+---
+
+## Intuition
+
+Store the words as paths in a letter tree, as in a phone's contact search. Looking up a plain word is a single walk: follow each letter, and at the end check that a word finishes there. A dot means "any letter", so at that point the road forks and you have to try every branch that leaves the current stop. If one branch reaches the end of the pattern on a finished word, the answer is yes; if all of them dead-end, it is no.
+
+## Brute force
+
+Keep the words in a list, and compare the pattern with every stored word of the same length, letter by letter.
+
+1. `addWord` appends `word` to `words`.
+2. `search` looks at each stored `w` with the same length as the pattern.
+3. It returns true if every pattern letter is a dot or equals the letter of `w` in that place.
+
+```python
+class WordDictionary:
+    def __init__(self):
+        self.words = []
+
+    def addWord(self, word: str) -> None:
+        self.words.append(word)
+
+    def search(self, word: str) -> bool:
+        for w in self.words:
+            if len(w) == len(word) and all(c == "." or c == x for c, x in zip(word, w)):
+                return True
+        return False
+```
+
+Trace for add `bed`, add `mad`, search `.ad`:
+
+| w | compared with `.ad` | match? |
+|---|---|---|
+| `bed` | `.` fits b, `a` ≠ e | no |
+| `mad` | `.` fits m, `a` = a, `d` = d | yes, return true |
+
+**Complexity:** `addWord` is O(1) time. `search` is O(n · L) time for n stored words of up to L letters, since a pattern with no match is compared with every word. O(S) space for S stored letters.
+
+**What's wasted:** every search compares the pattern with every word of its length from the first letter, so words that share a start, such as `bad`, `bat` and `bar`, have that same start compared once each. On a plain letter, all the words that don't have it could be ruled out in one step.
+
+## Optimal
+
+Store the words in a trie and match the pattern with a recursive walk that follows one child on a letter and every child on a dot.
+
+1. `addWord` walks the letters from `root`, creating missing children, and sets `is_word` at the end.
+2. `match(node, i)` at the end of the pattern returns the node's `is_word`.
+3. On a dot, it tries `match` on every child of `node` with `i + 1`.
+4. On a letter, it follows that letter's child, or returns false if there is none.
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.is_word = False
+
+
+class WordDictionary:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def addWord(self, word: str) -> None:
+        node = self.root
+        for ch in word:
+            node = node.children.setdefault(ch, TrieNode())
+        node.is_word = True
+
+    def search(self, word: str) -> bool:
+        def match(node: TrieNode, i: int) -> bool:
+            if i == len(word):
+                return node.is_word
+            ch = word[i]
+            if ch == ".":             # any letter: try every branch
+                return any(match(child, i + 1) for child in node.children.values())
+            child = node.children.get(ch)
+            return child is not None and match(child, i + 1)
+
+        return match(self.root, 0)
+```
+
+Trace for add `bed`, add `mad`, search `.ad`. Each row is one call of `match`:
+
+| node | i | word[i] | outcome |
+|---|---|---|---|
+| root | 0 | `.` | try children b, m |
+| b | 1 | `a` | no child a: false |
+| m | 1 | `a` | child found |
+| ma | 2 | `d` | child found |
+| mad | 3 | end | `is_word`: true |
+
+The dot sent the search down the `b` branch first. That branch died at the next letter, so `any` moved on to `m`, which matched.
+
+**Complexity:** `addWord` is O(L) time on average for a word of L letters. `search` is O(L) time for a pattern with no dots; each dot can branch to up to 26 children, so a pattern with d dots visits at most 26ᵈ · L nodes, and never more than the trie holds. O(S) space for the trie, plus O(L) for the recursion.

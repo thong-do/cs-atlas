@@ -1,0 +1,115 @@
+---
+problem: number-of-provinces
+hook: "Start with one group per city; every real merge removes one."
+entry: findCircleNum
+harness: function
+cases:
+  - args: [[[1, 1, 0], [1, 1, 0], [0, 0, 1]]]
+    expect: 2
+  - args: [[[1, 0, 0], [0, 1, 0], [0, 0, 1]]]
+    expect: 3
+  - args: [[[1]]]
+    expect: 1
+  - args: [[[1, 1, 1], [1, 1, 1], [1, 1, 1]]]
+    expect: 1
+  - args: [[[1, 0, 0, 1, 0], [0, 1, 1, 0, 0], [0, 1, 1, 1, 0], [1, 0, 1, 1, 0], [0, 0, 0, 0, 1]]]
+    expect: 2
+  - args: [[[1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 1], [1, 0, 1, 1]]]
+    expect: 1
+  - args: [[[1, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 1, 0, 1]]]
+    expect: 1
+# No large: LeetCode allows at most 200 cities. The Brute force's worst case, a chain numbered so that each sweep
+# moves the smallest label one city along, is 200 sweeps of 40,000 checks and takes about 0.1 s.
+---
+
+## Intuition
+
+Picture every city as its own little club at first, so there are as many clubs as cities. Go through the list of direct links. A link between two cities already in the same club changes nothing; a link between different clubs merges them, and the club count drops by one. When the links run out, the count is the number of provinces. To tell quickly whether two cities share a club, each club keeps one president, and every member can point its way to that president.
+
+## Brute force
+
+Give each city a label, its own number, and keep letting every city take a smaller label from any city it links to, until no label changes.
+
+1. Start with `label[i] = i` for every city.
+2. Sweep every pair `i`, `j`: if they are linked and `label[j]` is smaller, copy it into `label[i]`.
+3. Repeat the sweep until a whole sweep changes nothing.
+4. Each province now shares one label, its smallest city: count the distinct labels.
+
+```python
+class Solution:
+    def findCircleNum(self, isConnected: List[List[int]]) -> int:
+        n = len(isConnected)
+        label = list(range(n))           # label[i]: smallest city known to share i's province
+        changed = True
+        while changed:
+            changed = False
+            for i in range(n):
+                for j in range(n):
+                    if isConnected[i][j] and label[j] < label[i]:
+                        label[i] = label[j]
+                        changed = True
+        return len(set(label))
+```
+
+Trace for 5 cities with links 0–3, 3–2 and 2–1, and city 4 alone:
+
+| sweep | label afterwards | changed? |
+|---|---|---|
+| 1 | `[0, 1, 1, 0, 4]` | yes |
+| 2 | `[0, 1, 0, 0, 4]` | yes |
+| 3 | `[0, 0, 0, 0, 4]` | yes |
+| 4 | `[0, 0, 0, 0, 4]` | no |
+
+Label 0 creeps along the chain one city per sweep. The answer is 2 distinct labels.
+
+**Complexity:** O(n³) time: each sweep checks all n² pairs, and a label may need up to n sweeps to cross a long chain. O(n) space for `label`.
+
+**What's wasted:** every sweep re-checks all n² pairs, though each link only needs to be looked at once: what matters is whether it joins two different groups at the moment you see it.
+
+## Optimal
+
+Use union-find: go through each link once, and merge the two cities' groups when their bosses differ, counting down from `n`.
+
+1. Every city starts as its own boss in `parent`, and `provinces = n`.
+2. `find(x)` follows `parent` up to the boss, halving the path as it goes.
+3. For each link `i`–`j` (each pair once, `j > i`), compare `find(i)` and `find(j)`.
+4. If they differ, hang the smaller group under the larger and subtract one from `provinces`.
+
+```python
+class Solution:
+    def findCircleNum(self, isConnected: List[List[int]]) -> int:
+        n = len(isConnected)
+        parent = list(range(n))
+        size = [1] * n
+
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]   # path halving
+                x = parent[x]
+            return x
+
+        provinces = n
+        for i in range(n):
+            for j in range(i + 1, n):
+                if isConnected[i][j]:
+                    ri, rj = find(i), find(j)
+                    if ri != rj:
+                        if size[ri] < size[rj]:
+                            ri, rj = rj, ri
+                        parent[rj] = ri
+                        size[ri] += size[rj]
+                        provinces -= 1
+        return provinces
+```
+
+Trace for the same 5 cities, one row per link:
+
+| i, j | find(i) | find(j) | provinces |
+|---|---|---|---|
+| 0, 3 | 0 | 3 | 4 |
+| 1, 2 | 1 | 2 | 3 |
+| 2, 3 | 1 | 0 | 2 |
+
+The last link joins the groups `{1, 2}` and `{0, 3}`, so 0's boss becomes 1. City 4 never merges. The answer is 2.
+
+**Complexity:** O(n² · α(n)) time: the table has n² entries to read, and each union-find step is nearly constant. O(n) space for `parent` and `size`. On a fixed table a depth-first search from each unvisited city is also O(n²); union-find is the tool that keeps working when links arrive one at a time.

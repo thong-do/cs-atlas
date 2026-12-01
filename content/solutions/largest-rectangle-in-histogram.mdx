@@ -1,0 +1,100 @@
+---
+problem: largest-rectangle-in-histogram
+hook: "A bar's rectangle ends where a shorter bar appears on either side."
+entry: largestRectangleArea
+harness: function
+cases:
+  - args: [[2, 4, 3]]
+    expect: 6
+  - args: [[7]]
+    expect: 7
+  - args: [[0, 0]]
+    expect: 0
+  - args: [[3, 3, 3, 3]]
+    expect: 12
+  - args: [[1, 2, 3, 4, 5]]
+    expect: 9
+  - args: [[6, 2, 5, 4, 5, 1, 6]]
+    expect: 12
+large:
+  args: "[[10000] * 100000]"
+  expect: 1000000000
+---
+
+## Intuition
+
+Paint a rectangle on a bar chart so that it touches the top of one bar. It can stretch sideways over neighbouring bars as long as they are at least that tall, and it must stop at the first shorter bar on each side. So the best rectangle for each bar is its height times the stretch between those two shorter bars. Walking left to right, keep the bars that are still stretching on a pile, shortest at the bottom. When a shorter bar arrives, the taller bars on top can't stretch past it, so they come off, and at that moment both of their stopping points are known: the new bar on the right, and the bar left beneath them on the pile on the left.
+
+## Brute force
+
+For each bar, stretch left and right over bars at least as tall, and measure the rectangle.
+
+1. For each bar `i`, move `left` left while the next bar is at least `heights[i]`.
+2. Move `right` right the same way.
+3. The area is `heights[i] * (right - left + 1)`; keep the largest in `best`.
+
+```python
+class Solution:
+    def largestRectangleArea(self, heights: List[int]) -> int:
+        n = len(heights)
+        best = 0
+        for i in range(n):
+            left = i
+            while left > 0 and heights[left - 1] >= heights[i]:
+                left -= 1
+            right = i
+            while right < n - 1 and heights[right + 1] >= heights[i]:
+                right += 1
+            best = max(best, heights[i] * (right - left + 1))
+        return best
+```
+
+Trace for `heights = [2, 4, 3]`:
+
+| i | heights[i] | left | right | area |
+|---|---|---|---|---|
+| 0 | 2 | 0 | 2 | 6 |
+| 1 | 4 | 1 | 1 | 4 |
+| 2 | 3 | 1 | 2 | 6 |
+
+The largest is 6.
+
+**Complexity:** O(n²) time: when the bars are all equal, every bar stretches across the whole chart. O(1) extra space.
+
+**What's wasted:** each bar searches for its own two stopping points from scratch, over bars that other bars have already walked across. A single left-to-right walk can hand each bar its right stopping point, the first shorter bar, at the moment that bar arrives, while a pile of still-stretching bars remembers the left one.
+
+## Optimal
+
+Keep a stack of bar indices with heights increasing; when a shorter bar arrives, pop each taller bar and measure it, since its rectangle stops at the new bar on the right and at the bar below it on the stack on the left.
+
+1. Walk `i` over the bars, plus a height-0 bar at the end so every bar gets popped.
+2. While the bar on top of `stack` is at least as tall as the new one, pop it as `height`.
+3. Its rectangle runs from `left`, just after the new top of `stack`, up to `i - 1`.
+4. Keep the largest `height * (i - left)` in `best`, then push `i`.
+
+```python
+class Solution:
+    def largestRectangleArea(self, heights: List[int]) -> int:
+        stack = []                    # indices of bars, heights increasing toward the top
+        best = 0
+        for i, h in enumerate(heights + [0]):    # the final 0 pops every bar left
+            while stack and heights[stack[-1]] >= h:
+                height = heights[stack.pop()]
+                left = stack[-1] + 1 if stack else 0
+                best = max(best, height * (i - left))
+            stack.append(i)
+        return best
+```
+
+Trace for `heights = [2, 4, 3]`, plus the final 0:
+
+| i | h | popped height | area | stack afterwards |
+|---|---|---|---|---|
+| 0 | 2 | | | `[0]` |
+| 1 | 4 | | | `[0, 1]` |
+| 2 | 3 | 4 | 4 × 1 = 4 | `[0, 2]` |
+| 3 | 0 | 3, then 2 | 3 × 2, 2 × 3 | `[3]` |
+
+When the 3 at index 2 arrives, the 4 can't stretch past it, so it is measured: from index 1 to index 1, area 4. The final 0 then pops the 3, which stretches from index 1 to 2 for an area of 6, and the 2, which stretches over all three bars for 6. `best` is 6.
+
+**Complexity:** O(n) time: each index is pushed once and popped once. O(n) extra space for `stack`, and for the copy `heights + [0]`.

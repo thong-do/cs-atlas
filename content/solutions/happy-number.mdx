@@ -1,0 +1,113 @@
+---
+problem: happy-number
+hook: "Two walkers on the digit-square chain: meeting before 1 means a loop."
+entry: isHappy
+harness: function
+cases:
+  - args: [19]
+    expect: true
+  - args: [2]
+    expect: false
+  - args: [1]
+    expect: true
+  - args: [7]
+    expect: true
+  - args: [4]
+    expect: false
+  - args: [10]
+    expect: true
+  - args: [3]
+    expect: false
+  - args: [2147483647]
+    expect: false
+---
+
+## Intuition
+
+Think of each number as a signpost that points to one next number: the sum of the squares of its digits. Follow the signposts and either you reach 1, which points to itself, or you end up walking round a circle that never includes 1. Even the largest starting number allowed points to something below 1,000, so the walk soon has to repeat a number. To spot the repeat, you can write down every number you pass, or you can send two walkers, one taking two signposts per turn and the other one; on a circle, the fast walker catches up with the slow one.
+
+## Brute force
+
+Follow the chain and keep a set of the numbers already visited; stop at 1 or at the first number seen twice.
+
+1. Start with an empty set, `seen`.
+2. While `n` is not 1 and not in `seen`, add `n` to `seen`.
+3. Replace `n` with the sum of the squares of its digits, `next_num(n)`.
+4. Return whether the walk stopped at 1.
+
+```python
+class Solution:
+    def isHappy(self, n: int) -> bool:
+        def next_num(k: int) -> int:
+            total = 0
+            while k:
+                k, d = divmod(k, 10)    # peel off the last digit
+                total += d * d
+            return total
+
+        seen = set()
+        while n != 1 and n not in seen:
+            seen.add(n)
+            n = next_num(n)
+        return n == 1
+```
+
+Trace for `n = 2`:
+
+| n | n in seen? |
+|---|---|
+| 2 | no |
+| 4 | no |
+| 16 | no |
+| 37 | no |
+| 58 | no |
+| 89 | no |
+| 145 | no |
+| 42 | no |
+| 20 | no |
+| 4 | yes, stop: `n` is not 1, return `False` |
+
+**Complexity:** O(log n) time: the first step reads the O(log n) digits of `n`, and every later number is below 1,000, so for inputs up to 2³¹ − 1 the walk visits at most 20 numbers. O(1) extra space for the same reason, since `seen` never holds more than 20 numbers.
+
+**What's wasted:** `seen` remembers every number on the walk only to answer "have I been here before?". When the walk loops, two walkers moving at different speeds must land on the same number, which needs only two variables.
+
+## Optimal
+
+Run a slow walker one step at a time and a fast walker two steps at a time; if the fast one reaches 1 the number is happy, and if they meet first it is not (Floyd's cycle detection).
+
+1. Start `slow` at `n` and `fast` one step ahead, at `next_num(n)`.
+2. While `fast` is not 1 and `slow` differs from `fast`, move `slow` one step and `fast` two.
+3. Return whether `fast` reached 1.
+
+```python
+class Solution:
+    def isHappy(self, n: int) -> bool:
+        def next_num(k: int) -> int:
+            total = 0
+            while k:
+                k, d = divmod(k, 10)
+                total += d * d
+            return total
+
+        slow, fast = n, next_num(n)
+        while fast != 1 and slow != fast:
+            slow, fast = next_num(slow), next_num(next_num(fast))
+        return fast == 1
+```
+
+Trace for `n = 2`:
+
+| slow | fast |
+|---|---|
+| 2 | 4 |
+| 4 | 37 |
+| 16 | 89 |
+| 37 | 42 |
+| 58 | 4 |
+| 89 | 37 |
+| 145 | 89 |
+| 42 | 42 |
+
+The walkers meet on 42 without `fast` ever reaching 1, so 2 is not happy. For `n = 19` the chain is 19, 82, 68, 100, 1, and `fast` reaches 1 in the second round.
+
+**Complexity:** O(log n) time: the first step reads the digits of `n`, and after that both walkers move among numbers below 1,000, so the loop ends within a small fixed number of rounds (at most 15 for every start below 1,000). O(1) extra space: two numbers.

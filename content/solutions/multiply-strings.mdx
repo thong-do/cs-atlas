@@ -1,0 +1,123 @@
+---
+problem: multiply-strings
+hook: "Digits i and j drop their product into slots i+j and i+j+1."
+entry: multiply
+harness: function
+cases:
+  - args: ["12", "34"]
+    expect: "408"
+  - args: ["2", "3"]
+    expect: "6"
+  - args: ["123", "456"]
+    expect: "56088"
+  - args: ["0", "52"]
+    expect: "0"
+  - args: ["9133", "0"]
+    expect: "0"
+  - args: ["999", "999"]
+    expect: "998001"
+  - args: ["1", "1"]
+    expect: "1"
+  - args: ["50", "20"]
+    expect: "1000"
+  - args: ["105", "102"]
+    expect: "10710"
+# No `large`: the Brute force does O(n·(m + n)) digit work, at most about 80k digit steps at 200 × 200 digits,
+# which takes about 20 ms in CPython, so no legal input separates them.
+---
+
+## Intuition
+
+This is long multiplication as taught at school. On paper you write one shifted row per digit of the bottom number and add the rows at the end. Instead, you can keep a single row of boxes, one per digit the answer can have. The digit in place `i` of the first number times the digit in place `j` of the second, counting places from the left, always belongs in boxes `i + j` and `i + j + 1`. Drop each product into its boxes, carry the tens one box left, and the row of boxes reads off the answer.
+
+## Brute force
+
+Do it exactly as on paper: multiply `num1` by each digit of `num2` to get a partial product, shift it, and add it to a running `total` with string addition.
+
+1. Walk the digits `d` of `num2` from the right, counting the shift `k`.
+2. Multiply `num1` by `d` and append `k` zeros, giving `partial`.
+3. Add `partial` to `total`, digit by digit with carries.
+
+```python
+class Solution:
+    def multiply(self, num1: str, num2: str) -> str:
+        if num1 == "0" or num2 == "0":
+            return "0"
+        total = "0"
+        for k, d in enumerate(reversed(num2)):
+            partial = self.times_digit(num1, int(d)) + "0" * k   # shift left by k places
+            total = self.add(total, partial)
+        return total
+
+    def times_digit(self, num: str, d: int) -> str:
+        carry, digits = 0, []
+        for c in reversed(num):
+            p = int(c) * d + carry
+            digits.append(str(p % 10))
+            carry = p // 10
+        if carry:
+            digits.append(str(carry))
+        return "".join(reversed(digits))
+
+    def add(self, a: str, b: str) -> str:
+        i, j, carry, digits = len(a) - 1, len(b) - 1, 0, []
+        while i >= 0 or j >= 0 or carry:
+            s = carry
+            if i >= 0:
+                s += int(a[i])
+                i -= 1
+            if j >= 0:
+                s += int(b[j])
+                j -= 1
+            digits.append(str(s % 10))
+            carry = s // 10
+        return "".join(reversed(digits))
+```
+
+Trace for `num1 = "12"`, `num2 = "34"`:
+
+| k | d | partial | total afterwards |
+|---|---|---|---|
+| 0 | 4 | 48 | 48 |
+| 1 | 3 | 360 | 408 |
+
+**Complexity:** O(n · (m + n)) time for m digits in `num1` and n in `num2`: each of the n rounds builds an (m + 1)-digit product and adds strings of up to m + n digits. O(m + n) extra space for `partial` and `total`.
+
+**What's wasted:** every partial product is written out as its own string, padded with zeros, and then read back digit by digit just to add it into `total`, which is rebuilt from scratch each round. Each digit product could go straight to the place where it belongs.
+
+## Optimal
+
+Add each digit product directly into a list `boxes` of m + n places, at `i + j` and `i + j + 1`, carrying as you go.
+
+1. Make `boxes`, a list of m + n zeros.
+2. For each `i` in `num1` and `j` in `num2`, both from the right, take `prod`, their digits' product.
+3. Add `boxes[i + j + 1]` to `prod` as `total`; keep its ones digit there and carry its tens into `boxes[i + j]`.
+4. Join `boxes` into a string, strip leading zeros, and return "0" if nothing is left.
+
+```python
+class Solution:
+    def multiply(self, num1: str, num2: str) -> str:
+        m, n = len(num1), len(num2)
+        boxes = [0] * (m + n)                 # an m-digit times an n-digit number has at most m + n digits
+        for i in range(m - 1, -1, -1):
+            for j in range(n - 1, -1, -1):
+                prod = int(num1[i]) * int(num2[j])
+                total = prod + boxes[i + j + 1]
+                boxes[i + j + 1] = total % 10
+                boxes[i + j] += total // 10    # carry the tens one box left
+        result = "".join(map(str, boxes)).lstrip("0")
+        return result or "0"
+```
+
+Trace for `num1 = "12"`, `num2 = "34"`:
+
+| i | j | prod | total | boxes afterwards |
+|---|---|---|---|---|
+| 1 | 1 | 8 | 8 | `[0, 0, 0, 8]` |
+| 1 | 0 | 6 | 6 | `[0, 0, 6, 8]` |
+| 0 | 1 | 4 | 10 | `[0, 1, 0, 8]` |
+| 0 | 0 | 3 | 4 | `[0, 4, 0, 8]` |
+
+At `(0, 1)` the product 4 lands on the 6 already in box 2, making 10: box 2 keeps 0 and box 1 gets the carry. Stripping the leading 0 gives `"408"`.
+
+**Complexity:** O(m · n) time: one digit product per pair of digits, then one join. O(m + n) extra space for `boxes`.

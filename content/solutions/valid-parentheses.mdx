@@ -1,0 +1,97 @@
+---
+problem: valid-parentheses
+hook: "Every closer must match the most recent opener still waiting."
+entry: isValid
+harness: function
+# No large: the Brute force's str.replace runs at C speed, and on a 10,000-character string it finishes well
+# inside 2 seconds, so no input of LeetCode's size separates it from the stack.
+cases:
+  - args: ["([]{})"]
+    expect: true
+  - args: ["()"]
+    expect: true
+  - args: ["([)]"]
+    expect: false
+  - args: ["("]
+    expect: false
+  - args: ["]"]
+    expect: false
+  - args: ["{[()()]}"]
+    expect: true
+  - args: ["(()"]
+    expect: false
+---
+
+## Intuition
+
+Think of nested boxes: you can only close the box you opened last, because it sits inside all the others. So keep a pile of the boxes still open, newest on top. Each opening bracket goes on the pile. Each closing bracket must match the box on top, which it then takes off. A mismatch, or a closer with nothing to close, means the string is broken; boxes left on the pile at the end were never closed.
+
+## Brute force
+
+Keep deleting adjacent matching pairs, `()`, `[]` and `{}`, until nothing changes; the string was valid if nothing is left.
+
+1. Delete every `()`, `[]` and `{}` from `s`, giving `shorter`.
+2. If `shorter` is the same as `s`, stop and return whether `s` is empty.
+3. Otherwise set `s` to `shorter` and repeat.
+
+```python
+class Solution:
+    def isValid(self, s: str) -> bool:
+        while True:
+            shorter = s.replace("()", "").replace("[]", "").replace("{}", "")
+            if shorter == s:
+                return s == ""
+            s = shorter
+```
+
+Trace for `s = "([]{})"`:
+
+| s | shorter | same? |
+|---|---|---|
+| `([]{})` | `()` | no |
+| `()` | (empty) | no |
+| (empty) | (empty) | yes, return `True` |
+
+Deleting `[]` and `{}` brings the outer `(` and `)` together, so the next pass can delete them.
+
+**Complexity:** O(n²) time: each pass copies the whole string and removes at least one pair, and nesting like `((((...))))` takes about n/2 passes. O(n) extra space for the shorter copies.
+
+**What's wasted:** after a pair is deleted, the only new pair that can appear is right where it was, yet each pass rescans and copies the whole string to find it. Keeping the unmatched openers in order means each closer only has to look at the latest one.
+
+## Optimal
+
+Push each opener onto `stack`; each closer must pop the matching opener off the top.
+
+1. Map each closer to its opener in `pairs`.
+2. For each `ch`, push it onto `stack` if it is an opener.
+3. If it is a closer, return `False` unless `stack` is non-empty and its popped top matches.
+4. At the end, return whether `stack` is empty.
+
+```python
+class Solution:
+    def isValid(self, s: str) -> bool:
+        pairs = {")": "(", "]": "[", "}": "{"}
+        stack = []                    # openers still waiting, newest last
+        for ch in s:
+            if ch in pairs:
+                if not stack or stack.pop() != pairs[ch]:
+                    return False
+            else:
+                stack.append(ch)
+        return not stack
+```
+
+Trace for `s = "([]{})"`:
+
+| ch | action | stack afterwards |
+|---|---|---|
+| `(` | push | `['(']` |
+| `[` | push | `['(', '[']` |
+| `]` | pop `[`, match | `['(']` |
+| `{` | push | `['(', '{']` |
+| `}` | pop `{`, match | `['(']` |
+| `)` | pop `(`, match | `[]` |
+
+`stack` ends empty, so the answer is `True`. On `"([)]"` the `)` would pop `[`, a mismatch, and return `False` at once.
+
+**Complexity:** O(n) time: one push or one pop per character. O(n) extra space for `stack` when the string is all openers.

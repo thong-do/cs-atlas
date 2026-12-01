@@ -1,0 +1,94 @@
+---
+problem: container-with-most-water
+hook: "The shorter wall caps the water, so move the shorter wall."
+entry: maxArea
+harness: function
+cases:
+  - args: [[1, 5, 4, 3]]
+    expect: 6
+  - args: [[2, 2]]
+    expect: 2
+  - args: [[0, 0, 0]]
+    expect: 0
+  - args: [[6, 1, 1, 1, 6]]
+    expect: 24
+  - args: [[3, 9, 3, 4, 7, 2, 12, 6]]
+    expect: 45
+  - args: [[5, 4, 3, 2, 1]]
+    expect: 6
+large:
+  args: "[[10000] * 100000]"
+  expect: 999990000
+---
+
+## Intuition
+
+Stand a plank at each end of a long trough and pour in water: it rises only as high as the shorter plank, and spreads as wide as the gap between them. Now you may move one plank inward. Moving the taller plank can't help: the gap shrinks and the water is still capped by the shorter plank. Only moving the shorter plank might find a taller one that raises the cap. So start with the widest gap and keep moving the shorter plank in, noting the best amount of water on the way.
+
+## Brute force
+
+Work out the water for every pair of lines and keep the largest.
+
+1. Pick each line `i` in turn.
+2. Pair it with every later line `j`.
+3. The water is the shorter height times the gap, `j - i`; keep the largest in `best`.
+
+```python
+class Solution:
+    def maxArea(self, height: List[int]) -> int:
+        n = len(height)
+        best = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                best = max(best, min(height[i], height[j]) * (j - i))
+        return best
+```
+
+Trace for `height = [1, 5, 4, 3]`:
+
+| i | j | water | best |
+|---|---|---|---|
+| 0 | 1 | 1 | 1 |
+| 0 | 2 | 2 | 2 |
+| 0 | 3 | 3 | 3 |
+| 1 | 2 | 4 | 4 |
+| 1 | 3 | 6 | 6 |
+| 2 | 3 | 3 | 6 |
+
+**Complexity:** O(n²) time: all n(n − 1)/2 pairs are measured. O(1) extra space.
+
+**What's wasted:** once line 0, of height 1, has been paired with the farthest line, its other pairs are narrower and still capped at height 1, so they can only hold less. The brute force measures them anyway. Each measurement can rule out the shorter line for good.
+
+## Optimal
+
+Start with `left` and `right` at the two ends, record the water, and move whichever of the two lines is shorter one step inward.
+
+1. Start `left` at the first line and `right` at the last.
+2. Work out `area`, the shorter height times `right - left`, and keep the largest in `best`.
+3. Move the shorter of the two lines inward; on a tie, move `right`.
+4. Stop when they meet.
+
+```python
+class Solution:
+    def maxArea(self, height: List[int]) -> int:
+        left, right = 0, len(height) - 1
+        best = 0
+        while left < right:
+            area = min(height[left], height[right]) * (right - left)
+            best = max(best, area)
+            if height[left] < height[right]:
+                left += 1             # every narrower pair with this left line holds less
+            else:
+                right -= 1
+        return best
+```
+
+Trace for `height = [1, 5, 4, 3]`:
+
+| left | right | area | best | move |
+|---|---|---|---|---|
+| 0 | 3 | 3 | 3 | 1 < 3, `left` in |
+| 1 | 3 | 6 | 6 | 5 ≥ 3, `right` in |
+| 1 | 2 | 4 | 6 | they meet next |
+
+**Complexity:** O(n) time: each step moves one pointer one place inward, so there are n − 1 steps. O(1) extra space.

@@ -1,0 +1,92 @@
+---
+problem: best-time-to-buy-and-sell-stock
+hook: "Remember the cheapest day so far; sell today against it."
+entry: maxProfit
+harness: function
+cases:
+  - args: [[5, 3, 6, 1, 4]]
+    expect: 3
+  - args: [[9]]
+    expect: 0
+  - args: [[8, 6, 4, 2]]
+    expect: 0
+  - args: [[2, 2, 2]]
+    expect: 0
+  - args: [[1, 9, 0, 8]]
+    expect: 8
+  - args: [[3, 8, 1, 2, 7, 4]]
+    expect: 6
+large:
+  args: "[[7] * 100000]"
+  expect: 0
+---
+
+## Intuition
+
+Run a finger along last month's price chart with one rule: you must buy before you sell. Walking forward day by day, the only buying day worth remembering is the cheapest one so far, since any other earlier day would cost more. So each day, ask "what would I make selling today, if I had bought on the cheapest day before it?", keep the best answer, and update the cheapest day if today is cheaper still.
+
+## Brute force
+
+Try every buying day with every later selling day, and keep the biggest profit.
+
+1. Pick each day `buy` in turn.
+2. Pair it with every later day `sell`.
+3. Keep the largest `prices[sell] - prices[buy]` in `best`, which starts at 0.
+
+```python
+class Solution:
+    def maxProfit(self, prices: List[int]) -> int:
+        n = len(prices)
+        best = 0
+        for buy in range(n):
+            for sell in range(buy + 1, n):
+                best = max(best, prices[sell] - prices[buy])
+        return best
+```
+
+Trace for `prices = [5, 3, 6, 1, 4]`, one row per buying day:
+
+| buy | prices[buy] | profits for each later sell | best |
+|---|---|---|---|
+| 0 | 5 | -2, 1, -4, -1 | 1 |
+| 1 | 3 | 3, -2, 1 | 3 |
+| 2 | 6 | -5, -2 | 3 |
+| 3 | 1 | 3 | 3 |
+| 4 | 4 | none | 3 |
+
+**Complexity:** O(n²) time: all n(n − 1)/2 pairs of days are tried. O(1) extra space.
+
+**What's wasted:** for each selling day, the brute force effectively tries every earlier buying day, but only the cheapest earlier price can give the best profit. That one number can be carried along as the walk goes, rather than searched for again.
+
+## Optimal
+
+Walk the prices once, keeping `lowest`, the cheapest price so far, and the best profit from selling at today's price after buying at `lowest`.
+
+1. Start `lowest` at the first price and `best` at 0.
+2. For each `price`, update `best` with `price - lowest`.
+3. Then lower `lowest` to `price` if `price` is cheaper.
+
+```python
+class Solution:
+    def maxProfit(self, prices: List[int]) -> int:
+        lowest = prices[0]
+        best = 0
+        for price in prices:
+            best = max(best, price - lowest)      # sell today, bought at the cheapest day before
+            lowest = min(lowest, price)
+        return best
+```
+
+Trace for `prices = [5, 3, 6, 1, 4]`:
+
+| price | price - lowest | best | lowest afterwards |
+|---|---|---|---|
+| 5 | 0 | 0 | 5 |
+| 3 | -2 | 0 | 3 |
+| 6 | 3 | 3 | 3 |
+| 1 | -2 | 3 | 1 |
+| 4 | 3 | 3 | 1 |
+
+Seen as a sliding window, the buying day is the left edge and today is the right edge; when a cheaper day turns up, at the 3 and the 1, the left edge jumps to it. The 1 is a better day to buy, but the 4 after it only matches the 3 already found.
+
+**Complexity:** O(n) time: one pass with O(1) work per price. O(1) extra space.

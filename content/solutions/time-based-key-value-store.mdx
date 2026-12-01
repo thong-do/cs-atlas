@@ -1,0 +1,103 @@
+---
+problem: time-based-key-value-store
+hook: "Dated diary: halve your way to the newest entry by then."
+entry: TimeMap
+harness: class
+cases:
+  - ops: [TimeMap, set, set, set, get, get, get]
+    args: [[], ["tea", "green", 2], ["tea", "black", 5], ["tea", "oolong", 9], ["tea", 7], ["tea", 9], ["tea", 1]]
+    expect: [null, null, null, null, "black", "oolong", ""]
+  - ops: [TimeMap, get, set, get]
+    args: [[], ["milk", 3], ["tea", "green", 2], ["milk", 3]]
+    expect: [null, "", null, ""]
+  - ops: [TimeMap, set, get, get]
+    args: [[], ["a", "x", 10], ["a", 10], ["a", 100]]
+    expect: [null, null, "x", "x"]
+  - ops: [TimeMap, set, set, set, get, get, get]
+    args: [[], ["a", "one", 1], ["b", "two", 2], ["a", "three", 3], ["a", 2], ["b", 1], ["b", 5]]
+    expect: [null, null, null, null, "one", "", "two"]
+  - ops: [TimeMap, set, set, get, get]
+    args: [[], ["k", "same", 4], ["k", "same", 8], ["k", 6], ["k", 8]]
+    expect: [null, null, null, "same", "same"]
+---
+
+## Intuition
+
+Think of a diary where each entry is written under a date, and the dates only ever go forward. To answer "what did I write about tea as of the 7th?", you want the last tea entry dated on or before the 7th. Flipping back one page at a time from the newest entry works, but because the dates are in order, you can open the diary in the middle and jump by halves to the right page.
+
+## Brute force
+
+Keep each key's `(timestamp, value)` pairs in the order they arrive, and on `get` walk back from the newest until a timestamp is not after the one asked for.
+
+1. On `set`, append `(timestamp, value)` to the list `pairs` kept for `key`.
+2. On `get`, walk `pairs` from the newest entry `i` back to the oldest.
+3. Return the value of the first pair whose timestamp is at most `timestamp`, or `""` if none is.
+
+```python
+class TimeMap:
+    def __init__(self):
+        self.store = {}                   # key -> list of (timestamp, value), oldest first
+
+    def set(self, key: str, value: str, timestamp: int) -> None:
+        self.store.setdefault(key, []).append((timestamp, value))
+
+    def get(self, key: str, timestamp: int) -> str:
+        pairs = self.store.get(key, [])
+        for i in range(len(pairs) - 1, -1, -1):   # newest first
+            if pairs[i][0] <= timestamp:
+                return pairs[i][1]
+        return ""
+```
+
+Trace for `set("tea", "green", 2)`, `set("tea", "black", 5)`, `set("tea", "oolong", 9)`, then `get("tea", 7)`:
+
+| i | pairs[i] | timestamp at most 7? |
+|---|---|---|
+| 2 | `(9, "oolong")` | no |
+| 1 | `(5, "black")` | yes, return `"black"` |
+
+**Complexity:** `set` is O(1) on average. `get` is O(k) for a key with k stored pairs, since an early timestamp walks back through all of them. O(n) space for n calls to `set`.
+
+**What's wasted:** the problem guarantees each key's timestamps arrive in increasing order, so `pairs` is already sorted by time, and "is this timestamp after the one asked for?" flips from no to yes exactly once along it. Walking back one pair at a time ignores that; a binary search finds the flip in O(log k).
+
+## Optimal
+
+Store each key's timestamps and values in two lists, and on `get` binary search for the first timestamp after the one asked for; the entry just before it is the answer.
+
+1. On `set`, append `timestamp` to `times[key]` and `value` to `values[key]`.
+2. On `get`, start with `lo` at 0 and `hi` at the length of `times`.
+3. At the middle `mid`, if `times[mid]` is after `timestamp`, keep it with `hi = mid`; otherwise `lo = mid + 1`.
+4. When `lo` meets `hi`, return the value at `lo - 1`, or `""` if `lo` is 0.
+
+```python
+class TimeMap:
+    def __init__(self):
+        self.times = {}                   # key -> timestamps, increasing
+        self.values = {}                  # key -> values, in the same order
+
+    def set(self, key: str, value: str, timestamp: int) -> None:
+        self.times.setdefault(key, []).append(timestamp)
+        self.values.setdefault(key, []).append(value)
+
+    def get(self, key: str, timestamp: int) -> str:
+        times = self.times.get(key, [])
+        lo, hi = 0, len(times)            # find the first index whose time is after timestamp
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if times[mid] > timestamp:
+                hi = mid
+            else:
+                lo = mid + 1
+        return self.values[key][lo - 1] if lo > 0 else ""
+```
+
+Trace for the same three `set` calls, so `times["tea"] = [2, 5, 9]`, then `get("tea", 7)`:
+
+| lo | hi | mid | times[mid] | after 7? |
+|---|---|---|---|---|
+| 0 | 3 | 1 | 5 | no: `lo = 2` |
+| 2 | 3 | 2 | 9 | yes: `hi = 2` |
+
+Now `lo = 2`, so the answer is `values["tea"][1]`, `"black"`. For `get("tea", 1)` every timestamp is after 1, `lo` ends at 0, and the answer is `""`.
+
+**Complexity:** `set` is O(1) on average. `get` is O(log k) for a key with k stored pairs. O(n) space for n calls to `set`.

@@ -1,0 +1,145 @@
+---
+problem: lru-cache
+hook: "Used books go back on top; full shelf, drop the bottom one."
+entry: LRUCache
+harness: class
+cases:
+  - ops: [LRUCache, put, put, get, put, get, get]
+    args: [[2], [1, 10], [2, 20], [1], [3, 30], [2], [3]]
+    expect: [null, null, null, 10, null, -1, 30]
+  - ops: [LRUCache, put, put, get, get]
+    args: [[1], [5, 5], [6, 6], [5], [6]]
+    expect: [null, null, null, -1, 6]
+  - ops: [LRUCache, put, put, put, put, get, get, get]
+    args: [[2], [1, 1], [2, 2], [1, 100], [3, 3], [1], [2], [3]]
+    expect: [null, null, null, null, null, 100, -1, 3]
+  - ops: [LRUCache, get, put, get]
+    args: [[1], [4], [4, 0], [4]]
+    expect: [null, -1, null, 0]
+  - ops: [LRUCache, put, put, put, get, put, get, get, get, get]
+    args: [[3], [1, 1], [2, 2], [3, 3], [1], [4, 4], [2], [1], [3], [4]]
+    expect: [null, null, null, null, 1, null, -1, 1, 3, 4]
+---
+
+## Intuition
+
+Think of a small shelf of books where you always put a book back on top after using it. The book at the bottom is then the one you haven't touched for the longest time, so when the shelf is full and a new book arrives, that's the one to give away. To do this fast you need two things: an index card for each title saying exactly where on the shelf it is, so you can pull it out without searching, and a shelf where pulling a book out of the middle doesn't disturb the others.
+
+## Brute force
+
+Keep the values in a dictionary, and the keys in a Python list `order` from least to most recently used.
+
+1. On `get`, return -1 for a missing key; otherwise move the key to the end of `order` and return its value.
+2. On `put` of an existing key, take it out of `order`.
+3. On `put` of a new key when full, remove the first key of `order` and its value.
+4. Store the value and add the key at the end of `order`.
+
+```python
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.values = {}
+        self.order = []                   # keys, least recently used first
+
+    def get(self, key: int) -> int:
+        if key not in self.values:
+            return -1
+        self.order.remove(key)            # O(capacity): a search, then a shift
+        self.order.append(key)
+        return self.values[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.values:
+            self.order.remove(key)
+        elif len(self.values) == self.capacity:
+            oldest = self.order.pop(0)
+            del self.values[oldest]
+        self.values[key] = value
+        self.order.append(key)
+```
+
+Trace for capacity 2:
+
+| operation | returns | order afterwards |
+|---|---|---|
+| `put(1, 10)` | | `[1]` |
+| `put(2, 20)` | | `[1, 2]` |
+| `get(1)` | 10 | `[2, 1]` |
+| `put(3, 30)` | | `[1, 3]`, key 2 evicted |
+| `get(2)` | -1 | `[1, 3]` |
+| `get(3)` | 30 | `[1, 3]` |
+
+**Complexity:** O(c) time per `get` and `put` for capacity c: `order.remove` searches the list and shifts the keys after it, and `pop(0)` shifts every key. O(c) space.
+
+**What's wasted:** each use searches `order` for the key and shifts everything behind it, only to move one key to the end. If the dictionary held the key's position in a chain of linked nodes, the node could be unlinked and moved to the end in O(1).
+
+## Optimal
+
+Keep a dictionary from key to a node in a doubly linked list ordered from least to most recently used, with two placeholder nodes, `oldest` and `newest`, at its ends.
+
+1. `_unlink` a node by joining its neighbours; `_add_newest` puts a node just before `newest`.
+2. On `get`, look the node up in `nodes`; if found, `_unlink` it, `_add_newest` it and return its value.
+3. On `put` of an existing key, update the value and `_unlink` the node.
+4. On `put` of a new key when full, `_unlink` the node after `oldest` and drop its key from `nodes`.
+5. For a new key, make the node and store it in `nodes`; either way, `_add_newest` it.
+
+```python
+class Node:
+    def __init__(self, key=0, value=0):
+        self.key, self.value = key, value  # the key lets eviction find the dict entry
+        self.prev = self.next = None
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.nodes = {}                   # key -> Node
+        self.oldest = Node()              # placeholder before the least recently used
+        self.newest = Node()              # placeholder after the most recently used
+        self.oldest.next, self.newest.prev = self.newest, self.oldest
+
+    def _unlink(self, node):
+        node.prev.next, node.next.prev = node.next, node.prev
+
+    def _add_newest(self, node):
+        last = self.newest.prev
+        last.next, node.prev = node, last
+        node.next, self.newest.prev = self.newest, node
+
+    def get(self, key: int) -> int:
+        node = self.nodes.get(key)
+        if node is None:
+            return -1
+        self._unlink(node)
+        self._add_newest(node)
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        node = self.nodes.get(key)
+        if node:
+            node.value = value
+            self._unlink(node)
+        else:
+            if len(self.nodes) == self.capacity:
+                lru = self.oldest.next
+                self._unlink(lru)
+                del self.nodes[lru.key]
+            node = Node(key, value)
+            self.nodes[key] = node
+        self._add_newest(node)
+```
+
+Trace for the same operations, capacity 2; the chain lists `key:value` nodes between `oldest` and `newest`:
+
+| operation | returns | chain afterwards |
+|---|---|---|
+| `put(1, 10)` | | `1:10` |
+| `put(2, 20)` | | `1:10, 2:20` |
+| `get(1)` | 10 | `2:20, 1:10` |
+| `put(3, 30)` | | `1:10, 3:30`, node 2 evicted |
+| `get(2)` | -1 | `1:10, 3:30` |
+| `get(3)` | 30 | `1:10, 3:30` |
+
+At `put(3, 30)` the cache is full, so the node right after `oldest`, key 2, is unlinked and its key is deleted from `nodes`; that is why each node stores its key. The placeholders mean `_unlink` and `_add_newest` never meet a missing neighbour.
+
+**Complexity:** O(1) average time per `get` and `put`: one dictionary lookup and a fixed number of pointer changes. O(c) space for capacity c.

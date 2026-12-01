@@ -1,0 +1,118 @@
+---
+problem: missing-number
+hook: "XOR all seat numbers and all ticket numbers; the empty seat survives."
+entry: missingNumber
+harness: function
+cases:
+  - args: [[3, 0, 1]]
+    expect: 2
+  - args: [[0, 1]]
+    expect: 2
+  - args: [[1]]
+    expect: 0
+  - args: [[0]]
+    expect: 1
+  - args: [[2, 0]]
+    expect: 1
+  - args: [[9, 6, 4, 2, 3, 5, 7, 0, 1]]
+    expect: 8
+# No `large`: the Brute force's worst case is about n²/2 comparisons (e.g. any input missing n). At LeetCode's
+# maximum, n = 10,000, that takes about 0.4 s in CPython, so no legal input separates it.
+---
+
+## Intuition
+
+A small theatre has seats numbered 0 to n, and n guests arrive, each with a different ticket number, so exactly one seat stays empty. Write every seat number and every ticket number on a slip and throw them in a hat. Every number now appears twice, a seat and its ticket, except the empty seat's number, which appears only once. Pull out matching pairs and throw them away; the slip left over is the empty seat.
+
+## Brute force
+
+Try each candidate from 0 to n and scan the list for it; the first candidate not found is the answer.
+
+1. For each candidate `k` from 0 to `n`, set `found` to false.
+2. Scan `nums` for a value equal to `k`, setting `found` if there is one.
+3. Return the first `k` that is not found.
+
+```python
+class Solution:
+    def missingNumber(self, nums: List[int]) -> int:
+        n = len(nums)
+        for k in range(n + 1):
+            found = False
+            for x in nums:
+                if x == k:
+                    found = True
+                    break
+            if not found:
+                return k
+        return -1
+```
+
+Trace for `nums = [3, 0, 1]`, so `n = 3`:
+
+| k | found at index | found |
+|---|---|---|
+| 0 | 1 | yes |
+| 1 | 2 | yes |
+| 2 | none | no, return 2 |
+
+**Complexity:** O(n²) time, because each of up to n + 1 candidates can scan the whole list. O(1) extra space.
+
+**What's wasted:** every candidate re-scans the same list from the start to answer one membership question. Putting the values in a set once answers each question in one lookup.
+
+## Better
+
+Put all the values in a set, then check the candidates 0 to n against it.
+
+1. Build a set, `present`, from `nums`.
+2. For each candidate `k` from 0 to `n`, return `k` if it is not in `present`.
+
+```python
+class Solution:
+    def missingNumber(self, nums: List[int]) -> int:
+        present = set(nums)
+        for k in range(len(nums) + 1):
+            if k not in present:
+                return k
+        return -1
+```
+
+Trace for `nums = [3, 0, 1]`, so `present = {0, 1, 3}`:
+
+| k | k in present? |
+|---|---|
+| 0 | yes |
+| 1 | yes |
+| 2 | no, return 2 |
+
+**Complexity:** O(n) time on average: building the set, then at most n + 1 lookups. O(n) extra space for `present`.
+
+**What's wasted:** the set keeps a copy of all n values, though we only need the one number that has no match. XOR can cancel each match as it happens, inside one integer.
+
+## Optimal
+
+XOR every index, every value, and n together: each number from 0 to n appears twice except the missing one, so it is all that remains.
+
+1. Start `x` at `n`, the one candidate that is never an index.
+2. For each index `i` and value `v`, XOR both `i` and `v` into `x`.
+3. Return `x`.
+
+```python
+class Solution:
+    def missingNumber(self, nums: List[int]) -> int:
+        x = len(nums)
+        for i, v in enumerate(nums):
+            x ^= i ^ v              # i and v each cancel with their twin elsewhere
+        return x
+```
+
+Trace for `nums = [3, 0, 1]`, so `x` starts at 3:
+
+| i | v | i ^ v | x afterwards |
+|---|---|---|---|
+| 0 | 3 | 3 | 0 |
+| 1 | 0 | 1 | 1 |
+| 2 | 1 | 3 | 2 |
+
+The 3 cancels with the starting `x`, the 0s and the 1s cancel with each other, and the unmatched 2 is returned.
+
+**Complexity:** O(n) time: two XORs per value. O(1) extra space.

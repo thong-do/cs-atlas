@@ -1,0 +1,90 @@
+---
+problem: plus-one
+hook: "Nines roll to zero like an odometer; the first non-nine stops it."
+entry: plusOne
+harness: function
+cases:
+  - args: [[1, 2, 3]]
+    expect: [1, 2, 4]
+  - args: [[4, 9, 9]]
+    expect: [5, 0, 0]
+  - args: [[9]]
+    expect: [1, 0]
+  - args: [[9, 9, 9]]
+    expect: [1, 0, 0, 0]
+  - args: [[0]]
+    expect: [1]
+  - args: [[8, 9]]
+    expect: [9, 0]
+  - args: [[9, 0, 9]]
+    expect: [9, 1, 0]
+---
+
+## Intuition
+
+Think of a car's odometer clicking up by one. The last wheel turns; if it was showing 9, it rolls over to 0 and nudges the wheel to its left, which may roll over too. The first wheel that was not on 9 simply goes up by one, and nothing further left moves. Only when every wheel showed 9 does the counter need a new wheel at the front, showing 1.
+
+## Brute force
+
+Turn the digits into a number, add one, and split the result back into digits.
+
+1. Build `num` from the digits, left to right, as `num * 10 + d`.
+2. Add one to `num`.
+3. Return the digits of `num` as a list.
+
+```python
+class Solution:
+    def plusOne(self, digits: List[int]) -> List[int]:
+        num = 0
+        for d in digits:
+            num = num * 10 + d
+        num += 1
+        return [int(c) for c in str(num)]
+```
+
+Trace for `digits = [4, 9, 9]`:
+
+| d | num afterwards |
+|---|---|
+| 4 | 4 |
+| 9 | 49 |
+| 9 | 499 |
+| (add one) | 500 |
+
+The digits of 500 give `[5, 0, 0]`.
+
+**Complexity:** O(n²) time for n digits: each of the n steps `num * 10 + d` works on a number of up to n digits, and CPython's conversion back to a string is quadratic too at these sizes. O(n) extra space. It only works because Python integers have no size limit; in a language with 64-bit integers, 100 digits would overflow.
+
+**What's wasted:** the whole number is rebuilt and every digit rewritten, but adding one only changes the trailing 9s and the one digit before them. For a 100-digit number ending in 3, all 100 digits are converted twice to change one of them.
+
+## Optimal
+
+Walk from the last digit leftwards: turn each 9 into 0 and keep going, and stop at the first digit below 9 after adding one to it.
+
+1. Walk the index `i` from the last digit to the first.
+2. If `digits[i]` is below 9, add one to it and return `digits`.
+3. Otherwise set `digits[i]` to 0 and move one place left.
+4. If the walk ends, every digit was 9: put a 1 in front.
+
+```python
+class Solution:
+    def plusOne(self, digits: List[int]) -> List[int]:
+        for i in range(len(digits) - 1, -1, -1):
+            if digits[i] < 9:
+                digits[i] += 1
+                return digits        # no carry left, so the digits further left stay as they are
+            digits[i] = 0            # a 9 rolls over and carries one to the left
+        return [1] + digits
+```
+
+Trace for `digits = [4, 9, 9]`:
+
+| i | digits[i] | action | digits afterwards |
+|---|---|---|---|
+| 2 | 9 | roll to 0 | `[4, 9, 0]` |
+| 1 | 9 | roll to 0 | `[4, 0, 0]` |
+| 0 | 4 | add one, return | `[5, 0, 0]` |
+
+For `[9, 9]` both digits roll to 0 and the loop ends, so the answer is `[1, 0, 0]`.
+
+**Complexity:** O(n) time in the worst case, when every digit is 9; it stops after the trailing 9s otherwise. O(1) extra space, except the new list of n + 1 digits when every digit was 9.
